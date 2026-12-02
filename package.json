@@ -1,0 +1,14 @@
+{
+  "name": "event-ticketing-capstone",
+  "version": "0.1.0",
+  "description": "Event Ticketing and Booking Course Capstone",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22.13.0"
+  },
+  "scripts": {
+    "demo": "node scripts/demo.js",
+    "benchmark": "node scripts/benchmark-lookup.js"
+  }
+}
