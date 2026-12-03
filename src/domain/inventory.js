@@ -41,6 +41,30 @@ function requireSafeInt(value, fieldName, { min = 0, max = Number.MAX_SAFE_INTEG
   return value;
 }
 
+function assertIsoDate(value, fieldName) {
+  const calendarMatch = /^(\d{4})-(\d{2})-(\d{2})(?:$|T)/.exec(value);
+  if (calendarMatch) {
+    const [, year, month, day] = calendarMatch;
+    const date = new Date(Date.UTC(Number(year), Number(month) - 1, Number(day)));
+    if (
+      date.getUTCFullYear() !== Number(year) ||
+      date.getUTCMonth() !== Number(month) - 1 ||
+      date.getUTCDate() !== Number(day)
+    ) {
+      throw new DomainError('VALIDATION', `${fieldName} must be a real ISO date.`);
+    }
+  }
+
+  if (/^\d{4}-\d{2}-\d{2}$/.test(value)) {
+    return value;
+  }
+
+  if (!value.includes('T') || Number.isNaN(Date.parse(value))) {
+    throw new DomainError('VALIDATION', `${fieldName} must be a real ISO date.`);
+  }
+  return value;
+}
+
 function generateUniqueReference(bookingsByReference) {
   let reference = newReference();
   while (bookingsByReference.has(reference)) {
@@ -73,16 +97,25 @@ export function createEvent(store, input) {
   assertObject(input, 'Event input');
 
   const title = requireNonEmptyString(input.title, 'title');
+  const city = requireNonEmptyString(input.city, 'city');
   const venue = input.venue === undefined ? null : requireNonEmptyString(input.venue, 'venue');
-  const startsAt =
-    input.startsAt === undefined ? null : requireNonEmptyString(input.startsAt, 'startsAt');
+  const rawDate = input.startsAt ?? input.date;
+  if (rawDate === undefined) {
+    throw new DomainError('VALIDATION', 'startsAt must be a real ISO date.');
+  }
+  const startsAt = requireNonEmptyString(rawDate, 'startsAt');
+  assertIsoDate(startsAt, 'startsAt');
 
   const event = {
     id: newId(),
     title,
+    city,
     venue,
     startsAt,
     tierIds: [],
+    status: 'DRAFT',
+    published: false,
+    publishedAt: null,
     createdAt: new Date().toISOString(),
   };
 
@@ -128,6 +161,101 @@ export function addTier(store, input) {
 }
 
 /**
+ * Publishes an event if it has at least one ticket tier.
+ * @param {ReturnType<typeof createStore>} store
+ * @param {string} eventId
+ */
+export function publishEvent(store, eventId) {
+  assertStore(store);
+  const id = requireNonEmptyString(eventId, 'eventId');
+  const event = store.events.get(id);
+  if (!event) {
+    throw new DomainError('NOT_FOUND', `Event "${id}" was not found.`);
+  }
+  if (event.tierIds.length === 0) {
+    throw new DomainError('INVALID_STATE', 'An event cannot be published without ticket tiers.');
+  }
+
+  event.status = 'PUBLISHED';
+  event.published = true;
+  event.publishedAt = event.publishedAt ?? new Date().toISOString();
+  return event;
+}
+
+/**
+ * Unpublishes an event so it leaves the public list.
+ * @param {ReturnType<typeof createStore>} store
+ * @param {string} eventId
+ */
+export function unpublishEvent(store, eventId) {
+  assertStore(store);
+  const id = requireNonEmptyString(eventId, 'eventId');
+  const event = store.events.get(id);
+  if (!event) {
+    throw new DomainError('NOT_FOUND', `Event "${id}" was not found.`);
+  }
+
+  event.status = 'DRAFT';
+  event.published = false;
+  return event;
+}
+
+/**
+ * Returns non-mutating event summaries with ticket-tier availability.
+ * @param {ReturnType<typeof createStore>} store
+ * @param {{ publishedOnly?: boolean }} [options]
+ */
+export function listEventSummaries(store, { publishedOnly = true } = {}) {
+  assertStore(store);
+
+  return Array.from(store.events.values())
+    .filter((event) => !publishedOnly || event.published === true)
+    .map((event) => {
+      const tiers = event.tierIds
+        .map((tierId) => store.tiers.get(tierId))
+        .filter(Boolean)
+        .map((tier) => ({
+          id: tier.id,
+          eventId: tier.eventId,
+          name: tier.name,
+          priceCents: tier.priceCents,
+          capacity: tier.capacity,
+          seatsRemaining: tier.seatsRemaining,
+        }));
+
+      const cheapestTier =
+        tiers.length === 0
+          ? null
+          : tiers.reduce((cheapest, tier) =>
+              tier.priceCents < cheapest.priceCents ? tier : cheapest
+            );
+      const totalSeatsRemaining = tiers.reduce(
+        (total, tier) => total + tier.seatsRemaining,
+        0
+      );
+
+      return {
+        id: event.id,
+        title: event.title,
+        city: event.city,
+        venue: event.venue,
+        startsAt: event.startsAt,
+        date: event.startsAt,
+        status: event.status,
+        published: event.published,
+        tierIds: [...event.tierIds],
+        tiers,
+        cheapestPriceCents: cheapestTier?.priceCents ?? null,
+        priceCents: cheapestTier?.priceCents ?? null,
+        totalSeatsRemaining,
+        seatsRemaining: totalSeatsRemaining,
+        availableSeats: totalSeatsRemaining,
+        createdAt: event.createdAt,
+      };
+    });
+}
+
+/**
  * Books 1 to 10 tickets from a single tier.
  * If there are not enough seats, throws SOLD_OUT and changes nothing.
  * @param {ReturnType<typeof createStore>} store
@@ -169,7 +297,7 @@ export function bookTickets(store, input) {
     quantity,
     unitPriceCents: tier.priceCents,
     totalCents,
-    status: 'CONFIRMED',
+    status: 'PENDING',
     createdAt: new Date().toISOString(),
     cancelledAt: null,
   };

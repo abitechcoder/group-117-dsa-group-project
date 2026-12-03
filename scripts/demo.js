@@ -18,6 +18,7 @@ const store = createStore();
 
 const event = createEvent(store, {
   title: 'Lagos JS & Systems Night',
+  city: 'Lagos',
   venue: 'Civic Innovation Lab',
   startsAt: '2026-12-15T18:00:00Z',
 });
