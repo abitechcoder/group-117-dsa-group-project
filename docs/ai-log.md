@@ -35,3 +35,15 @@ Every time you give an AI tool a significant prompt, add an entry. Three lines e
 - **What I asked:** Build a working in-memory REST API (`src/repositories/memory.js`, `src/services/eventService.js`, `src/services/bookingService.js`, `src/lib/mockPaymentGateway.js`, REST routes, `docs/api-examples.md`, and `node:test` API tests) following the architecture layer rules.
 - **What came back:** An async in-memory repository, injected event and booking services reusing `src/domain/`, a cardless mock payment gateway, REST routes with `x-user-id`, curl examples, and real-server API tests (65/65 tests passing).
 - **What was wrong (or "nothing"):** `package.json` had a duplicate `"test"` script entry that had to be removed, `eventService` and `bookingService` duplicate small input-validation helpers instead of sharing them from `src/domain/`, and `POST /api/events/:id/tiers` and `/publish` require `x-user-id` without enforcing organizer ownership yet.
+
+## Build 5
+
+### Prompt 1: Move to SQLite and reproduce overselling (docs/build-5.md)
+- **What I asked:** Create `src/db/schema.sql`, `src/db/connection.js` (`node:sqlite`), `src/repositories/sqlite.js`, `scripts/seed.js`, and `scripts/oversell-demo.js` to reproduce overselling without fixing it yet.
+- **What came back:** SQLite schema with constraints (`CHECK (sold >= 0 AND sold <= capacity)`), parameterized repository, persistent server config, idempotent seed script, and `oversell-demo.js` showing 50/50 bookings succeeding for 1 seat.
+- **What was wrong (or "nothing"):** Adding `dbPath` to `loadConfig()` broke the strict `deepEqual` assertion in `test/http.test.js` until that test was updated; also `sqlite.js` auto-creates placeholder `users` rows via `INSERT OR IGNORE` so foreign keys work with Build 4's arbitrary `x-user-id` headers before Build 7 adds user registration.
+
+### Prompt 2: Fix overselling atomically (docs/build-5.md)
+- **What I asked:** Fix overselling in SQLite using one atomic conditional `UPDATE`, add `test/oversell.test.js`, and re-run the oversell demo.
+- **What came back:** Atomic `reserveSeats` and `releaseSeats` methods in `sqlite.js` and `memory.js`, updated `bookingService.js`, `test/oversell.test.js`, and `oversell-demo.js` showing 1 success and 49 `SOLD_OUT` (67/67 tests passing).
+- **What was wrong (or "nothing"):** Prompt 1 aimed to keep services unchanged, but fixing the race condition atomically required adding `reserveSeats` and `releaseSeats` to both repositories and updating `bookingService.js` to call them instead of separate read-check-write calls.

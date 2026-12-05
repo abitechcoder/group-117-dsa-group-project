@@ -100,8 +100,9 @@ describe('HTTP server and config', () => {
   });
 
   it('loads PORT from env with default 3000', () => {
-    assert.deepEqual(loadConfig({}), { port: 3000 });
-    assert.deepEqual(loadConfig({ PORT: '4567' }), { port: 4567 });
+    assert.equal(loadConfig({}).port, 3000);
+    assert.equal(loadConfig({ PORT: '4567' }).port, 4567);
+    assert.equal(loadConfig({ DB_PATH: ':memory:' }).dbPath, ':memory:');
     assert.throws(() => loadConfig({ PORT: 'not-a-port' }), RangeError);
   });
 });

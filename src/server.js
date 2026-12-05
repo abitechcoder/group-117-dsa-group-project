@@ -1,8 +1,12 @@
 import { loadConfig } from './config.js';
+import { openDatabase } from './db/connection.js';
 import { createApp } from './http/app.js';
+import { createSqliteRepository } from './repositories/sqlite.js';
 
 const config = loadConfig();
-const server = createApp();
+const db = openDatabase(config.dbPath);
+const repository = createSqliteRepository(db);
+const server = createApp({ repository });
 
 server.listen(config.port, () => {
   const address = server.address();
@@ -12,6 +16,7 @@ server.listen(config.port, () => {
 
 function shutdown() {
   server.close(() => {
+    db.close();
     process.exit(0);
   });
 }

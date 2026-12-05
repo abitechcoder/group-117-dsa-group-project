@@ -66,6 +66,27 @@ export function createMemoryRepository() {
       return cloneTier(record);
     },
 
+    async reserveSeats(tierId, quantity) {
+      const tier = tiers.get(tierId);
+      if (!tier) {
+        return null;
+      }
+      if (tier.seatsRemaining < quantity) {
+        return { reserved: false, tier: cloneTier(tier) };
+      }
+      tier.seatsRemaining -= quantity;
+      return { reserved: true, tier: cloneTier(tier) };
+    },
+
+    async releaseSeats(tierId, quantity) {
+      const tier = tiers.get(tierId);
+      if (!tier || tier.seatsRemaining + quantity > tier.capacity) {
+        return null;
+      }
+      tier.seatsRemaining += quantity;
+      return cloneTier(tier);
+    },
+
     async listTiersByEventId(eventId) {
       const result = [];
       for (const tier of tiers.values()) {

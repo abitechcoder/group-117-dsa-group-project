@@ -64,12 +64,13 @@ export function createBookingService(repository, paymentGateway) {
         max: MAX_BOOKING_QUANTITY,
       });
 
-      const tier = await repository.getTierById(tierId);
-      if (!tier) {
+      const reservation = await repository.reserveSeats(tierId, quantity);
+      if (!reservation) {
         throw new DomainError('NOT_FOUND', `Tier "${tierId}" was not found.`);
       }
 
-      if (tier.seatsRemaining < quantity) {
+      const { reserved, tier } = reservation;
+      if (!reserved) {
         throw new DomainError(
           'SOLD_OUT',
           `Not enough seats in tier "${tier.name}": requested ${quantity}, remaining ${tier.seatsRemaining}.`
@@ -94,11 +95,6 @@ export function createBookingService(repository, paymentGateway) {
         paidAt: null,
         cancelledAt: null,
       };
-
-      await repository.updateTier({
-        ...tier,
-        seatsRemaining: tier.seatsRemaining - quantity,
-      });
 
       return repository.createBooking(booking);
     },
@@ -173,15 +169,10 @@ export function createBookingService(repository, paymentGateway) {
 
       assertTransition(booking.status, BOOKING_STATES.CANCELLED);
 
-      const tier = await repository.getTierById(booking.tierId);
-      if (!tier) {
+      const releasedTier = await repository.releaseSeats(booking.tierId, booking.quantity);
+      if (!releasedTier) {
         throw new DomainError('NOT_FOUND', `Tier "${booking.tierId}" was not found.`);
       }
-
-      await repository.updateTier({
-        ...tier,
-        seatsRemaining: tier.seatsRemaining + booking.quantity,
-      });
 
       return repository.updateBooking({
         ...booking,
