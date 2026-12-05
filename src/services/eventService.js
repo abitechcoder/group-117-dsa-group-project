@@ -79,6 +79,12 @@ function buildSummary(event, tiers) {
   };
 }
 
+function assertEventOwner(event, organizerId) {
+  if (organizerId !== undefined && event.organizerId !== organizerId) {
+    throw new DomainError('FORBIDDEN', 'You can only change events that you own.');
+  }
+}
+
 /**
  * Creates the event service with an injected repository.
  * @param {ReturnType<import('../repositories/memory.js').createMemoryRepository>} repository
@@ -117,7 +123,7 @@ export function createEventService(repository) {
       return repository.createEvent(event);
     },
 
-    async addTier(eventId, input) {
+    async addTier(eventId, input, organizerId) {
       const id = requireNonEmptyString(eventId, 'eventId');
       assertObject(input, 'Tier input');
 
@@ -125,6 +131,7 @@ export function createEventService(repository) {
       if (!event) {
         throw new DomainError('NOT_FOUND', `Event "${id}" was not found.`);
       }
+      assertEventOwner(event, organizerId);
 
       const name = requireNonEmptyString(input.name, 'name');
       const priceCents = requireSafeInt(input.priceCents, 'priceCents', { min: 0 });
@@ -143,12 +150,13 @@ export function createEventService(repository) {
       return repository.createTier(tier);
     },
 
-    async publishEvent(eventId) {
+    async publishEvent(eventId, organizerId) {
       const id = requireNonEmptyString(eventId, 'eventId');
       const event = await repository.getEventById(id);
       if (!event) {
         throw new DomainError('NOT_FOUND', `Event "${id}" was not found.`);
       }
+      assertEventOwner(event, organizerId);
 
       const tiers = await repository.listTiersByEventId(event.id);
       if (tiers.length === 0) {
@@ -166,12 +174,13 @@ export function createEventService(repository) {
       });
     },
 
-    async unpublishEvent(eventId) {
+    async unpublishEvent(eventId, organizerId) {
       const id = requireNonEmptyString(eventId, 'eventId');
       const event = await repository.getEventById(id);
       if (!event) {
         throw new DomainError('NOT_FOUND', `Event "${id}" was not found.`);
       }
+      assertEventOwner(event, organizerId);
 
       return repository.updateEvent({
         ...event,
@@ -191,6 +200,24 @@ export function createEventService(repository) {
       );
 
       return searchEventSummaries(summaries, criteria, sortBy);
+    },
+
+    async getPublishedEvent(eventId) {
+      const event = await repository.getEventById(requireNonEmptyString(eventId, 'eventId'));
+      if (!event || event.published !== true) {
+        throw new DomainError('NOT_FOUND', 'Event was not found.');
+      }
+      const tiers = await repository.listTiersByEventId(event.id);
+      return buildSummary(event, tiers);
+    },
+
+    async listOrganizerEvents(organizerId) {
+      const events = await repository.listEvents();
+      const ownedEvents = events.filter((event) => event.organizerId === organizerId);
+      return Promise.all(ownedEvents.map(async (event) => {
+        const tiers = await repository.listTiersByEventId(event.id);
+        return buildSummary(event, tiers);
+      }));
     },
   };
 }

@@ -3,10 +3,13 @@ import assert from 'node:assert/strict';
 import { createApp } from '../src/http/app.js';
 import { createMockPaymentGateway } from '../src/lib/mockPaymentGateway.js';
 
+const TOKEN_SECRET = 'test-secret-with-more-than-thirty-two-characters';
+const testTokens = new Map();
+
 async function request(baseUrl, path, { method = 'GET', userId, body } = {}) {
   const headers = {};
   if (userId !== undefined) {
-    headers['x-user-id'] = userId;
+    headers.Authorization = `Bearer ${testTokens.get(userId)}`;
   }
   if (body !== undefined) {
     headers['Content-Type'] = 'application/json';
@@ -26,8 +29,15 @@ describe('Build 4 REST API', () => {
   let server;
   let baseUrl;
   let chargeCalls;
+  const users = [
+    ['org-1', 'organizer'],
+    ['user-ada', 'attendee'],
+    ['user-bayo', 'attendee'],
+    ['user-chidi', 'attendee'],
+  ];
 
   beforeEach(async () => {
+    testTokens.clear();
     chargeCalls = 0;
     const baseGateway = createMockPaymentGateway();
     const paymentGateway = {
@@ -37,12 +47,26 @@ describe('Build 4 REST API', () => {
       },
     };
 
-    server = createApp({ paymentGateway });
+    server = createApp({ paymentGateway, tokenSecret: TOKEN_SECRET });
     await new Promise((resolve) => {
       server.listen(0, '127.0.0.1', resolve);
     });
     const { port } = server.address();
     baseUrl = `http://127.0.0.1:${port}`;
+    for (const [id, role] of users) {
+      const response = await fetch(`${baseUrl}/api/auth/signup`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          email: `${id}@example.test`,
+          name: id,
+          password: 'a-long-test-password',
+          role,
+        }),
+      });
+      const data = await response.json();
+      testTokens.set(id, data.token);
+    }
   });
 
   afterEach(async () => {
@@ -51,7 +75,7 @@ describe('Build 4 REST API', () => {
     });
   });
 
-  it('requires x-user-id on protected endpoints with standard error shape', async () => {
+  it('requires a bearer token on protected endpoints with standard error shape', async () => {
     const res = await request(baseUrl, '/api/events', {
       method: 'POST',
       body: {
@@ -61,7 +85,7 @@ describe('Build 4 REST API', () => {
       },
     });
     assert.equal(res.status, 401);
-    assert.equal(res.data.error.code, 'UNAUTHORIZED');
+    assert.equal(res.data.error.code, 'UNAUTHENTICATED');
     assert.equal(typeof res.data.error.message, 'string');
   });
 
@@ -253,8 +277,8 @@ describe('Build 4 REST API', () => {
       userId: 'user-bayo',
       body: {},
     });
-    assert.equal(wrongOwner.status, 403);
-    assert.equal(wrongOwner.data.error.code, 'FORBIDDEN');
+    assert.equal(wrongOwner.status, 404);
+    assert.equal(wrongOwner.data.error.code, 'NOT_FOUND');
     assert.equal(chargeCalls, 0);
 
     // Declined card leaves booking pending so attendee can retry

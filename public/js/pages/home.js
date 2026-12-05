@@ -1,5 +1,6 @@
 import { el, formatNaira } from '../ui.js';
 import { listEvents } from '../api.js';
+import { getSession, renderAuthenticatedNavigation } from '../session.js';
 
 const list = document.querySelector('#event-list');
 const count = document.querySelector('#result-count');
@@ -8,6 +9,12 @@ const cityInput = document.querySelector('#city');
 const maxPriceInput = document.querySelector('#max-price');
 const sortInput = document.querySelector('#sort');
 const availableInput = document.querySelector('#available');
+count.textContent = 'Loading events…';
+
+const session = getSession();
+if (session?.user) {
+  renderAuthenticatedNavigation('discover', session.user);
+}
 
 function dateLabel(value) {
   return new Intl.DateTimeFormat('en-NG', {
@@ -51,6 +58,7 @@ function renderEvents(events) {
 }
 
 async function load() {
+  count.textContent = 'Loading events…';
   const maxPriceNaira = maxPriceInput.value.trim();
   const criteria = {
     q: searchInput.value,

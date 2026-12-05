@@ -54,6 +54,18 @@ function mapBookingRow(row) {
   };
 }
 
+function mapUserRow(row) {
+  if (!row) return null;
+  return {
+    id: row.id,
+    name: row.name,
+    email: row.email,
+    role: row.role,
+    passwordHash: row.password_hash,
+    createdAt: row.created_at,
+  };
+}
+
 /**
  * Creates a SQLite-backed repository with the same async interface as memory.js.
  * Every query uses ? placeholders.
@@ -66,6 +78,14 @@ export function createSqliteRepository(db) {
 
   const insertPlaceholderUserStmt = db.prepare(
     'INSERT OR IGNORE INTO users (id, name, email, role, created_at) VALUES (?, ?, ?, ?, ?)'
+  );
+  const insertUserStmt = db.prepare(
+    'INSERT INTO users (id, name, email, role, password_hash, created_at) VALUES (?, ?, ?, ?, ?, ?)'
+  );
+  const selectUserByIdStmt = db.prepare('SELECT * FROM users WHERE id = ?');
+  const selectUserByEmailStmt = db.prepare('SELECT * FROM users WHERE email = ?');
+  const selectBookingsByUserIdStmt = db.prepare(
+    'SELECT * FROM bookings WHERE user_id = ? ORDER BY created_at DESC'
   );
 
   const insertEventStmt = db.prepare(
@@ -139,6 +159,26 @@ export function createSqliteRepository(db) {
   }
 
   return {
+    async createUser(user) {
+      insertUserStmt.run(
+        user.id,
+        user.name,
+        user.email,
+        user.role,
+        user.passwordHash,
+        user.createdAt
+      );
+      return mapUserRow(selectUserByIdStmt.get(user.id));
+    },
+
+    async getUserById(id) {
+      return mapUserRow(selectUserByIdStmt.get(id));
+    },
+
+    async getUserByEmail(email) {
+      return mapUserRow(selectUserByEmailStmt.get(email));
+    },
+
     async createEvent(event) {
       if (event.organizerId) {
         ensureUser(event.organizerId, 'organizer');
@@ -270,6 +310,10 @@ export function createSqliteRepository(db) {
         return null;
       }
       return mapBookingRow(selectBookingByReferenceStmt.get(reference.trim()));
+    },
+
+    async listBookingsByUserId(userId) {
+      return selectBookingsByUserIdStmt.all(userId).map(mapBookingRow);
     },
 
     async updateBooking(booking) {

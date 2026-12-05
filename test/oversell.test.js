@@ -11,6 +11,8 @@ import { createSqliteRepository } from '../src/repositories/sqlite.js';
 import { createBookingService } from '../src/services/bookingService.js';
 import { createEventService } from '../src/services/eventService.js';
 
+const TOKEN_SECRET = 'oversell-test-secret-with-at-least-thirty-two-characters';
+
 describe('SQLite overselling protection (S08)', () => {
   it('allows exactly 1 success and 49 SOLD_OUT when 50 buyers book the last seat simultaneously', async () => {
     const db = openDatabase(':memory:');
@@ -83,13 +85,26 @@ describe('SQLite overselling protection (S08)', () => {
 
     try {
       db1 = openDatabase(dbPath);
-      server1 = createApp({ repository: createSqliteRepository(db1) });
+      server1 = createApp({ repository: createSqliteRepository(db1), tokenSecret: TOKEN_SECRET });
       await new Promise((resolve) => server1.listen(0, '127.0.0.1', resolve));
       const baseUrl1 = `http://127.0.0.1:${server1.address().port}`;
 
+      const signupRes = await fetch(`${baseUrl1}/api/auth/signup`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          name: 'Organizer',
+          email: 'organizer@persistent.test',
+          password: 'a-long-test-password',
+          role: 'organizer',
+        }),
+      });
+      const { token } = await signupRes.json();
+      assert.equal(signupRes.status, 201);
+
       const evRes = await fetch(`${baseUrl1}/api/events`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'x-user-id': 'org-1' },
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
         body: JSON.stringify({
           title: 'Persistent Event',
           city: 'Lagos',
@@ -102,14 +117,14 @@ describe('SQLite overselling protection (S08)', () => {
 
       const tierRes = await fetch(`${baseUrl1}/api/events/${ev.id}/tiers`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'x-user-id': 'org-1' },
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
         body: JSON.stringify({ name: 'Regular', priceCents: 10000, capacity: 5 }),
       });
       assert.equal(tierRes.status, 201);
 
       const pubRes = await fetch(`${baseUrl1}/api/events/${ev.id}/publish`, {
         method: 'POST',
-        headers: { 'x-user-id': 'org-1' },
+        headers: { Authorization: `Bearer ${token}` },
       });
       assert.equal(pubRes.status, 200);
 
@@ -120,9 +135,19 @@ describe('SQLite overselling protection (S08)', () => {
 
       // Reopen database and start a fresh server
       db2 = openDatabase(dbPath);
-      server2 = createApp({ repository: createSqliteRepository(db2) });
+      server2 = createApp({ repository: createSqliteRepository(db2), tokenSecret: TOKEN_SECRET });
       await new Promise((resolve) => server2.listen(0, '127.0.0.1', resolve));
       const baseUrl2 = `http://127.0.0.1:${server2.address().port}`;
+
+      const loginRes = await fetch(`${baseUrl2}/api/auth/login`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          email: 'organizer@persistent.test',
+          password: 'a-long-test-password',
+        }),
+      });
+      assert.equal(loginRes.status, 200);
 
       const listRes = await fetch(`${baseUrl2}/api/events`);
       assert.equal(listRes.status, 200);

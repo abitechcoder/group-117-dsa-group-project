@@ -109,10 +109,7 @@ export function createBookingService(repository, paymentGateway) {
       }
 
       if (booking.userId !== callerId) {
-        throw new DomainError(
-          'FORBIDDEN',
-          'Only the person who made this booking can pay for it.'
-        );
+        throw new DomainError('NOT_FOUND', `Booking "${normalizedRef}" was not found.`);
       }
 
       assertTransition(booking.status, BOOKING_STATES.PAID);
@@ -154,10 +151,7 @@ export function createBookingService(repository, paymentGateway) {
       }
 
       if (booking.userId !== callerId) {
-        throw new DomainError(
-          'FORBIDDEN',
-          'Only the person who made this booking can cancel it.'
-        );
+        throw new DomainError('NOT_FOUND', `Booking "${normalizedRef}" was not found.`);
       }
 
       if (booking.status === BOOKING_STATES.PAID) {
@@ -179,6 +173,25 @@ export function createBookingService(repository, paymentGateway) {
         status: BOOKING_STATES.CANCELLED,
         cancelledAt: new Date().toISOString(),
       });
+    },
+
+    async getBooking(reference, userId) {
+      const callerId = requireNonEmptyString(userId, 'userId');
+      const normalizedRef = requireNonEmptyString(reference, 'reference').toUpperCase();
+      const booking = await repository.getBookingByReference(normalizedRef);
+      if (!booking || booking.userId !== callerId) {
+        throw new DomainError('NOT_FOUND', `Booking "${normalizedRef}" was not found.`);
+      }
+      return booking;
+    },
+
+    async listBookings(userId) {
+      const callerId = requireNonEmptyString(userId, 'userId');
+      const bookings = await repository.listBookingsByUserId(callerId);
+      return Promise.all(bookings.map(async (booking) => {
+        const event = await repository.getEventById(booking.eventId);
+        return { ...booking, eventTitle: event?.title ?? 'Event' };
+      }));
     },
   };
 }

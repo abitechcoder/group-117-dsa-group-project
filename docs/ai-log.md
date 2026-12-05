@@ -54,3 +54,10 @@ Every time you give an AI tool a significant prompt, add an entry. Three lines e
 - **What I asked:** Build the Browse, Event, Checkout, and mock payment frontend in plain HTML, CSS, and browser ES modules, with all mock data and API access isolated in `mockData.js` and `api.js`.
 - **What came back:** Responsive browse and event pages, accessible labeled controls, tier quantity limits, sold-out states, a 10-minute checkout hold countdown, centralized naira formatting, and retryable declined-card feedback.
 - **What was wrong (or "nothing"):** Initial implementation work must be reviewed in a browser and through static-server smoke checks; no framework or build step was added.
+
+## Build 7
+
+### Prompt 1: Login, roles, and connected app
+- **What I asked:** Add scrypt password hashes, expiring HS256 bearer tokens, server-side role and ownership guards, private booking APIs, and signup/login/attendee/organizer screens connected to the SQLite-backed API.
+- **What came back:** Signup/login and `me` routes, private booking and organizer event routes, password hashing and token verification, and frontend pages using a shared fetch client.
+- **What was wrong (or "nothing"):** Existing API tests depended on the Build 4 `x-user-id` header, and the database could already contain a pre-Build-7 `users` table. Tests now authenticate through signup, the database adds `password_hash` compatibly, and protected routes use the bearer-token identity. Browser testing also showed authenticated pages needed a sign-out control to test separate organizer and attendee accounts in one session, so it was added to the shared navigation.

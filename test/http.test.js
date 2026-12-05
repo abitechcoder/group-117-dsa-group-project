@@ -15,7 +15,7 @@ describe('HTTP server and config', () => {
       throw new Error('sensitive internal database failure');
     });
 
-    server = createApp({ router });
+    server = createApp({ router, registerApi: false });
     await new Promise((resolve) => {
       server.listen(0, '127.0.0.1', resolve);
     });

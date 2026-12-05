@@ -7,8 +7,10 @@ import { createMockPaymentGateway } from '../lib/mockPaymentGateway.js';
 import { createMemoryRepository } from '../repositories/memory.js';
 import { createBookingService } from '../services/bookingService.js';
 import { createEventService } from '../services/eventService.js';
+import { createAuthService } from '../services/authService.js';
 import { createRouter } from './router.js';
 import { registerApiRoutes } from './routes.js';
+import { registerAuthRoutes } from '../routes/auth.js';
 
 const DEFAULT_PUBLIC_DIR = fileURLToPath(new URL('../../public', import.meta.url));
 const MAX_BODY_BYTES = 1024 * 1024; // 1 MB
@@ -31,7 +33,9 @@ const ERROR_STATUS_MAP = Object.freeze({
   VALIDATION: 400,
   INVALID_JSON: 400,
   INVALID_PATH: 400,
-  UNAUTHORIZED: 401,
+  UNAUTHENTICATED: 401,
+  INVALID_CREDENTIALS: 401,
+  EMAIL_TAKEN: 409,
   PAYMENT_DECLINED: 402,
   FORBIDDEN: 403,
   NOT_FOUND: 404,
@@ -200,7 +204,12 @@ async function serveStaticFile(req, res, pathname, publicDir) {
 /**
  * Creates the HTTP server with /health, router dispatch, JSON error handling,
  * and safe static file serving from public/.
- * @param {{ publicDir?: string, router?: import('./router.js').Router }} [options]
+ * @param {{
+ *   publicDir?: string,
+ *   router?: import('./router.js').Router,
+ *   tokenSecret?: string,
+ *   repository?: ReturnType<import('../repositories/memory.js').createMemoryRepository>
+ * }} [options]
  * @returns {http.Server}
  */
 export function createApp(options = {}) {
@@ -213,12 +222,15 @@ export function createApp(options = {}) {
 
   if (options.registerApi !== false) {
     const repository = options.repository ?? createMemoryRepository();
+    const tokenSecret = options.tokenSecret ?? process.env.JWT_SECRET;
+    const authService = options.authService ?? createAuthService(repository, tokenSecret);
     const paymentGateway = options.paymentGateway ?? createMockPaymentGateway();
     const eventService = options.eventService ?? createEventService(repository);
     const bookingService =
       options.bookingService ?? createBookingService(repository, paymentGateway);
 
-    registerApiRoutes(router, { eventService, bookingService, sendJson });
+    registerAuthRoutes(router, { authService, sendJson, tokenSecret });
+    registerApiRoutes(router, { eventService, bookingService, sendJson, tokenSecret });
   }
 
   return http.createServer(async (req, res) => {

@@ -1,5 +1,6 @@
 import { el, formatNaira } from '../ui.js';
 import { getEvent, createBooking, pay } from '../api.js';
+import { getSession, renderAuthenticatedNavigation } from '../session.js';
 
 const detail = document.querySelector('#event-detail');
 const eventId = new URL(window.location.href).searchParams.get('id');
@@ -46,12 +47,23 @@ function tierCard(event, tier) {
 }
 
 async function beginCheckout(event, tier, quantity) {
+  const session = getSession();
+  if (!session) {
+    const next = encodeURIComponent(window.location.pathname + window.location.search);
+    window.location.assign(`/login.html?next=${next}`);
+    return;
+  }
+  if (session.user.role !== 'attendee') {
+    showGlobalError('Sign in with an attendee account to book tickets.');
+    return;
+  }
   try {
     const booking = await createBooking({
       tierId: tier.id,
-      attendeeName: 'Guest attendee',
+      attendeeName: session.user.name,
       quantity,
     });
+    booking.holdExpiresAt = Date.now() + 10 * 60 * 1000;
     renderCheckout(event, tier, booking);
   } catch (error) {
     showGlobalError(error.message);
@@ -95,12 +107,8 @@ function renderCheckout(event, tier, booking) {
   timer = window.setInterval(updateCountdown, 1000);
 
   const form = el('form', { className: 'payment-form', novalidate: 'novalidate' });
-  const nameLabel = el('label', { for: 'attendee-name', text: 'Name on ticket' });
-  const nameInput = el('input', { id: 'attendee-name', name: 'attendeeName', type: 'text', value: 'Guest attendee', required: 'required' });
-  const cardLabel = el('label', { for: 'card-number', text: 'Mock card number' });
-  const cardInput = el('input', { id: 'card-number', name: 'cardNumber', inputmode: 'numeric', type: 'text', autocomplete: 'off', value: '4242 4242 4242 4242', required: 'required' });
-  const expiryLabel = el('label', { for: 'expiry', text: 'Expiry date' });
-  const expiryInput = el('input', { id: 'expiry', name: 'expiry', type: 'text', inputmode: 'numeric', placeholder: '12/30', required: 'required' });
+  const nameLabel = el('span', { className: 'muted', text: 'Name on ticket' });
+  const nameInput = el('strong', { className: 'session-attendee', text: getSession().user.name });
   const declineLabel = el('label', { className: 'check-control', for: 'decline-card' }, [
     el('input', { id: 'decline-card', name: 'declineCard', type: 'checkbox' }),
     el('span', { text: 'Simulate a declined card' }),
@@ -111,8 +119,6 @@ function renderCheckout(event, tier, booking) {
 
   form.append(
     nameLabel, nameInput,
-    cardLabel, cardInput,
-    expiryLabel, expiryInput,
     declineLabel, error, success, payButton
   );
 
@@ -124,7 +130,6 @@ function renderCheckout(event, tier, booking) {
     payButton.textContent = 'Processing...';
     try {
       const paid = await pay(booking.reference, {
-        cardNumber: cardInput.value,
         decline: document.querySelector('#decline-card').checked,
       });
       window.clearInterval(timer);
@@ -144,27 +149,32 @@ function renderCheckout(event, tier, booking) {
 }
 
 async function render() {
+  detail.appendChild(el('p', { className: 'form-message', role: 'status', text: 'Loading event…' }));
   if (!eventId) {
-    detail.appendChild(el('p', { className: 'error-message', text: 'No event was selected.' }));
+    detail.replaceChildren(el('p', { className: 'error-message', text: 'No event was selected.' }));
     return;
   }
   try {
     const event = await getEvent(eventId);
+    const session = getSession();
+    if (session?.user) {
+      renderAuthenticatedNavigation('discover', session.user);
+    }
     document.title = `${event.title} | Seatly`;
-    detail.appendChild(el('section', { className: 'event-hero' }, [
+    const hero = el('section', { className: 'event-hero' }, [
       el('p', { className: 'event-city', text: event.city }),
       el('h1', { text: event.title }),
       el('p', { className: 'event-meta', text: `${dateLabel(event.startsAt)} · ${event.venue}` }),
-    ]));
+    ]);
 
     const tiers = el('section', { className: 'tiers-section', 'aria-labelledby': 'tickets-title' });
     tiers.appendChild(el('h2', { id: 'tickets-title', text: 'Choose tickets' }));
     const tierList = el('div', { className: 'tier-list' });
     for (const tier of event.tiers) tierList.appendChild(tierCard(event, tier));
     tiers.appendChild(tierList);
-    detail.appendChild(tiers);
+    detail.replaceChildren(hero, tiers);
   } catch (error) {
-    detail.appendChild(el('p', { className: 'error-message', text: error.message }));
+    detail.replaceChildren(el('p', { className: 'error-message', text: error.message }));
   }
 }
 

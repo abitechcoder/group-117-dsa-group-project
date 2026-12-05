@@ -18,8 +18,33 @@ export function createMemoryRepository() {
   const tiers = new Map();
   const bookingsById = new Map();
   const bookingsByReference = new Map();
+  const usersById = new Map();
+  const userIdsByEmail = new Map();
 
   return {
+    async createUser(user) {
+      if (userIdsByEmail.has(user.email)) {
+        const error = new Error('Email must be unique.');
+        error.code = 'ERR_SQLITE_CONSTRAINT_UNIQUE';
+        throw error;
+      }
+      const record = { ...user };
+      usersById.set(record.id, record);
+      userIdsByEmail.set(record.email, record.id);
+      return { ...record };
+    },
+
+    async getUserById(id) {
+      const user = usersById.get(id);
+      return user ? { ...user } : null;
+    },
+
+    async getUserByEmail(email) {
+      const id = userIdsByEmail.get(email);
+      const user = id ? usersById.get(id) : null;
+      return user ? { ...user } : null;
+    },
+
     async createEvent(event) {
       const record = cloneEvent(event);
       events.set(record.id, record);
@@ -113,6 +138,12 @@ export function createMemoryRepository() {
         return null;
       }
       return cloneBooking(bookingsByReference.get(reference.trim().toUpperCase()) ?? null);
+    },
+
+    async listBookingsByUserId(userId) {
+      return Array.from(bookingsById.values())
+        .filter((booking) => booking.userId === userId)
+        .map(cloneBooking);
     },
 
     async updateBooking(booking) {

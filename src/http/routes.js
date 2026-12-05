@@ -1,12 +1,5 @@
+import { requireRole, requireUser } from './guards.js';
 import { DomainError } from '../domain/errors.js';
-
-function requireUserId(req) {
-  const raw = req.headers['x-user-id'];
-  if (typeof raw !== 'string' || raw.trim().length === 0) {
-    throw new DomainError('UNAUTHORIZED', 'x-user-id header is required.');
-  }
-  return raw.trim();
-}
 
 function parseSearchQuery(query) {
   const rawMaxPrice = query.get('maxPriceCents');
@@ -37,36 +30,51 @@ function parseSearchQuery(query) {
 }
 
 /**
- * Registers Build 4 REST API routes onto the provided router.
+ * Registers the authenticated event and booking API routes.
  * @param {import('./router.js').Router} router
  * @param {{
  *   eventService: ReturnType<import('../services/eventService.js').createEventService>,
  *   bookingService: ReturnType<import('../services/bookingService.js').createBookingService>,
- *   sendJson: Function
+ *   sendJson: Function,
+ *   tokenSecret: string
  * }} deps
  */
-export function registerApiRoutes(router, { eventService, bookingService, sendJson }) {
+export function registerApiRoutes(
+  router,
+  { eventService, bookingService, sendJson, tokenSecret }
+) {
   router.post('/api/events', async ({ req, res, body }) => {
-    const userId = requireUserId(req);
-    const event = await eventService.createEvent(body, userId);
+    const user = requireRole(requireUser(req, tokenSecret), 'organizer');
+    const event = await eventService.createEvent(body, user.sub);
     sendJson(res, 201, event);
   });
 
   router.post('/api/events/:id/tiers', async ({ req, res, params, body }) => {
-    requireUserId(req);
-    const tier = await eventService.addTier(params.id, body);
+    const user = requireRole(requireUser(req, tokenSecret), 'organizer');
+    const tier = await eventService.addTier(params.id, body, user.sub);
     sendJson(res, 201, tier);
   });
 
   router.post('/api/events/:id/publish', async ({ req, res, params }) => {
-    requireUserId(req);
-    const event = await eventService.publishEvent(params.id);
+    const user = requireRole(requireUser(req, tokenSecret), 'organizer');
+    const event = await eventService.publishEvent(params.id, user.sub);
     sendJson(res, 200, event);
   });
 
   router.post('/api/events/:id/unpublish', async ({ req, res, params }) => {
-    requireUserId(req);
-    const event = await eventService.unpublishEvent(params.id);
+    const user = requireRole(requireUser(req, tokenSecret), 'organizer');
+    const event = await eventService.unpublishEvent(params.id, user.sub);
+    sendJson(res, 200, event);
+  });
+
+  router.get('/api/events/mine', async ({ req, res }) => {
+    const user = requireRole(requireUser(req, tokenSecret), 'organizer');
+    const events = await eventService.listOrganizerEvents(user.sub);
+    sendJson(res, 200, { events });
+  });
+
+  router.get('/api/events/:id', async ({ res, params }) => {
+    const event = await eventService.getPublishedEvent(params.id);
     sendJson(res, 200, event);
   });
 
@@ -77,20 +85,32 @@ export function registerApiRoutes(router, { eventService, bookingService, sendJs
   });
 
   router.post('/api/bookings', async ({ req, res, body }) => {
-    const userId = requireUserId(req);
-    const booking = await bookingService.bookTickets(body, userId);
+    const user = requireRole(requireUser(req, tokenSecret), 'attendee');
+    const booking = await bookingService.bookTickets(body, user.sub);
     sendJson(res, 201, booking);
   });
 
+  router.get('/api/bookings', async ({ req, res }) => {
+    const user = requireRole(requireUser(req, tokenSecret), 'attendee');
+    const bookings = await bookingService.listBookings(user.sub);
+    sendJson(res, 200, { bookings });
+  });
+
+  router.get('/api/bookings/:reference', async ({ req, res, params }) => {
+    const user = requireRole(requireUser(req, tokenSecret), 'attendee');
+    const booking = await bookingService.getBooking(params.reference, user.sub);
+    sendJson(res, 200, booking);
+  });
+
   router.post('/api/bookings/:reference/pay', async ({ req, res, params, body }) => {
-    const userId = requireUserId(req);
-    const booking = await bookingService.payBooking(params.reference, body, userId);
+    const user = requireRole(requireUser(req, tokenSecret), 'attendee');
+    const booking = await bookingService.payBooking(params.reference, body, user.sub);
     sendJson(res, 200, booking);
   });
 
   router.post('/api/bookings/:reference/cancel', async ({ req, res, params }) => {
-    const userId = requireUserId(req);
-    const booking = await bookingService.cancelBooking(params.reference, userId);
+    const user = requireRole(requireUser(req, tokenSecret), 'attendee');
+    const booking = await bookingService.cancelBooking(params.reference, user.sub);
     sendJson(res, 200, booking);
   });
 }

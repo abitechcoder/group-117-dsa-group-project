@@ -141,6 +141,19 @@ Follow the "Done when" list in [docs/build-1.md](docs/build-1.md). Work on a bra
 - Money is stored as whole numbers of the smallest unit (kobo or cents), never as decimals.
 - You are responsible for every line of your project, including the lines the AI wrote.
 
+### Build 7: run the connected app
+
+The API requires a private `JWT_SECRET` containing at least 32 characters.
+In PowerShell, set it for the server process before starting the app:
+
+```powershell
+$env:JWT_SECRET = '<at-least-32-random-characters>'
+npm start
+```
+
+Do not commit the secret. Open `http://localhost:3000`, create an organizer
+account to publish an event, then create an attendee account to book and pay.
+
 ## Project layout
 
 ```
