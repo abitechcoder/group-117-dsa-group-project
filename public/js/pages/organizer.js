@@ -112,13 +112,16 @@ document.querySelector('#event-form').addEventListener('submit', async (event) =
   }
 });
 
+const createEventCard = document.querySelector('.create-event-card');
+if (session) {
+  renderAuthenticatedNavigation('organizer', session.user);
+}
 if (!session) {
   eventsMessage.textContent = 'Sign in with an organizer account to manage events.';
-  document.querySelector('#event-form').hidden = true;
+  createEventCard.hidden = true;
 } else if (session.user.role !== 'organizer') {
   eventsMessage.textContent = 'This page is for organizer accounts.';
-  document.querySelector('#event-form').hidden = true;
+  createEventCard.hidden = true;
 } else {
-  renderAuthenticatedNavigation('organizer', session.user);
   load();
 }
