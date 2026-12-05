@@ -3,12 +3,66 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Event Ticketing &amp; Booking</title>
+    <meta name="theme-color" content="#102a43" />
+    <title>Seatly | Events</title>
+    <link rel="stylesheet" href="/css/styles.css" />
   </head>
   <body>
-    <main>
-      <h1>Event Ticketing &amp; Booking</h1>
-      <p>Server is running. Check <a href="/health">/health</a>.</p>
+    <header class="site-header">
+      <a class="brand" href="/index.html" aria-label="Seatly home">
+        <span class="brand-mark">S</span>
+        <span>Seatly</span>
+      </a>
+      <nav aria-label="Primary navigation">
+        <a class="active" href="/index.html">Discover</a>
+      </nav>
+    </header>
+    <main class="page-shell">
+      <section class="hero">
+        <p class="eyebrow">Live events across Nigeria</p>
+        <h1>Find your next experience</h1>
+        <p>Concerts, conferences, and gatherings worth showing up for.</p>
+      </section>
+      <section class="search-panel" aria-label="Search and filter events">
+        <div class="control">
+          <label for="search">Search</label>
+          <input id="search" name="search" type="search" placeholder="Title or venue" />
+        </div>
+        <div class="control">
+          <label for="city">City</label>
+          <select id="city" name="city">
+            <option value="">All cities</option>
+            <option value="Abuja">Abuja</option>
+            <option value="Enugu">Enugu</option>
+            <option value="Lagos">Lagos</option>
+            <option value="Port Harcourt">Port Harcourt</option>
+          </select>
+        </div>
+        <div class="control">
+          <label for="max-price">Maximum price (₦)</label>
+          <input id="max-price" name="maxPrice" type="number" min="0" step="500" placeholder="No limit" />
+        </div>
+        <div class="control">
+          <label for="sort">Sort by</label>
+          <select id="sort" name="sort">
+            <option value="date">Date</option>
+            <option value="price">Price: low to high</option>
+            <option value="availability">Most available</option>
+          </select>
+        </div>
+        <label class="check-control" for="available">
+          <input id="available" name="available" type="checkbox" />
+          <span>Available only</span>
+        </label>
+      </section>
+      <section>
+        <div class="section-heading">
+          <h2>Upcoming events</h2>
+          <p id="result-count" aria-live="polite"></p>
+        </div>
+        <div id="event-list" class="event-grid" aria-live="polite"></div>
+      </section>
     </main>
+    <script type="module" src="/js/pages/home.js"></script>
   </body>
 </html>

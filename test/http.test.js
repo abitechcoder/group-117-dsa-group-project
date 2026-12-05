@@ -64,7 +64,7 @@ describe('HTTP server and config', () => {
     assert.equal(res.status, 200);
     assert.match(res.headers.get('content-type') || '', /text\/html/);
     const html = await res.text();
-    assert.match(html, /Event Ticketing/);
+    assert.match(html, /Find your next experience/);
   });
 
   it('blocks path traversal outside public/', async () => {

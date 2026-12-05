@@ -47,3 +47,10 @@ Every time you give an AI tool a significant prompt, add an entry. Three lines e
 - **What I asked:** Fix overselling in SQLite using one atomic conditional `UPDATE`, add `test/oversell.test.js`, and re-run the oversell demo.
 - **What came back:** Atomic `reserveSeats` and `releaseSeats` methods in `sqlite.js` and `memory.js`, updated `bookingService.js`, `test/oversell.test.js`, and `oversell-demo.js` showing 1 success and 49 `SOLD_OUT` (67/67 tests passing).
 - **What was wrong (or "nothing"):** Prompt 1 aimed to keep services unchanged, but fixing the race condition atomically required adding `reserveSeats` and `releaseSeats` to both repositories and updating `bookingService.js` to call them instead of separate read-check-write calls.
+
+## Build 6
+
+### Prompt 1: Build 6 frontend on mock data
+- **What I asked:** Build the Browse, Event, Checkout, and mock payment frontend in plain HTML, CSS, and browser ES modules, with all mock data and API access isolated in `mockData.js` and `api.js`.
+- **What came back:** Responsive browse and event pages, accessible labeled controls, tier quantity limits, sold-out states, a 10-minute checkout hold countdown, centralized naira formatting, and retryable declined-card feedback.
+- **What was wrong (or "nothing"):** Initial implementation work must be reviewed in a browser and through static-server smoke checks; no framework or build step was added.
