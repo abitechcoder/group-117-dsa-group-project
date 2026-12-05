@@ -3,7 +3,12 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { DomainError } from '../domain/errors.js';
+import { createMockPaymentGateway } from '../lib/mockPaymentGateway.js';
+import { createMemoryRepository } from '../repositories/memory.js';
+import { createBookingService } from '../services/bookingService.js';
+import { createEventService } from '../services/eventService.js';
 import { createRouter } from './router.js';
+import { registerApiRoutes } from './routes.js';
 
 const DEFAULT_PUBLIC_DIR = fileURLToPath(new URL('../../public', import.meta.url));
 const MAX_BODY_BYTES = 1024 * 1024; // 1 MB
@@ -26,8 +31,11 @@ const ERROR_STATUS_MAP = Object.freeze({
   VALIDATION: 400,
   INVALID_JSON: 400,
   INVALID_PATH: 400,
+  UNAUTHORIZED: 401,
+  PAYMENT_DECLINED: 402,
   FORBIDDEN: 403,
   NOT_FOUND: 404,
+  INVALID_STATE: 409,
   INVALID_TRANSITION: 409,
   SOLD_OUT: 409,
   ALREADY_CANCELLED: 409,
@@ -202,6 +210,16 @@ export function createApp(options = {}) {
   router.get('/health', ({ res }) => {
     sendJson(res, 200, { status: 'ok' });
   });
+
+  if (options.registerApi !== false) {
+    const repository = options.repository ?? createMemoryRepository();
+    const paymentGateway = options.paymentGateway ?? createMockPaymentGateway();
+    const eventService = options.eventService ?? createEventService(repository);
+    const bookingService =
+      options.bookingService ?? createBookingService(repository, paymentGateway);
+
+    registerApiRoutes(router, { eventService, bookingService, sendJson });
+  }
 
   return http.createServer(async (req, res) => {
     try {

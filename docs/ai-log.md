@@ -28,3 +28,10 @@ Every time you give an AI tool a significant prompt, add an entry. Three lines e
 - **What I asked:** Add the architecture diagrams, booking state machine, Node HTTP router/server, configuration, startup script, and tests.
 - **What came back:** A layered architecture document, explicit booking transitions, static-file HTTP server, `/health` route, startup configuration, and `node:test` coverage.
 - **What was wrong (or "nothing"):** The first server draft relied on an implicit response/request property for HEAD handling and had redundant error-status logic; both were simplified. Added a regression test proving static requests cannot escape `public/`.
+
+## Build 4
+
+### Prompt 1: Build 4 prompt (docs/build-4.md)
+- **What I asked:** Build a working in-memory REST API (`src/repositories/memory.js`, `src/services/eventService.js`, `src/services/bookingService.js`, `src/lib/mockPaymentGateway.js`, REST routes, `docs/api-examples.md`, and `node:test` API tests) following the architecture layer rules.
+- **What came back:** An async in-memory repository, injected event and booking services reusing `src/domain/`, a cardless mock payment gateway, REST routes with `x-user-id`, curl examples, and real-server API tests (65/65 tests passing).
+- **What was wrong (or "nothing"):** `package.json` had a duplicate `"test"` script entry that had to be removed, `eventService` and `bookingService` duplicate small input-validation helpers instead of sharing them from `src/domain/`, and `POST /api/events/:id/tiers` and `/publish` require `x-user-id` without enforcing organizer ownership yet.

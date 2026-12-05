@@ -11,7 +11,6 @@
     "start": "node src/server.js",
     "test": "node --test",
     "demo": "node scripts/demo.js",
-    "benchmark": "node scripts/benchmark-lookup.js",
-    "test": "node --test"
+    "benchmark": "node scripts/benchmark-lookup.js"
   }
 }
