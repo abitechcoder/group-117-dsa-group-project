@@ -16,7 +16,12 @@ const clock = createClock();
 const paymentGateway = createMockPaymentGateway();
 const waitlistService = createWaitlistService(repository, { clock });
 const seatService = createSeatService(repository, waitlistService);
-const bookingService = createBookingService(repository, paymentGateway, { clock, seatService });
+const ticketSecret = process.env.TICKET_SECRET;
+const bookingService = createBookingService(repository, paymentGateway, {
+  clock,
+  seatService,
+  ticketSecret,
+});
 const maintenance = createMaintenanceJob({
   repository,
   bookingService,

@@ -87,3 +87,9 @@ export const addTier = (eventId, details) =>
 
 export const publishEvent = (eventId) =>
   request(`/api/events/${encodeURIComponent(eventId)}/publish`, { method: 'POST' });
+
+export const checkInTicket = ({ token, eventId }) =>
+  request('/api/checkin', {
+    method: 'POST',
+    body: eventId ? { token, eventId } : { token },
+  });

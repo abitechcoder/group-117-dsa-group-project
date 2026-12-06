@@ -50,6 +50,12 @@ export function renderAuthenticatedNavigation(activePage, user) {
         href: '/organizer.html',
       }, 'Organizer')
       : null,
+    user.role === 'staff'
+      ? el('a', {
+        className: activePage === 'checkin' ? 'active' : '',
+        href: '/checkin.html',
+      }, 'Check-in')
+      : null,
     el('button', {
       type: 'button',
       className: 'nav-button',

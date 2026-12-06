@@ -53,6 +53,8 @@ function mapBookingRow(row) {
     createdAt: row.created_at,
     paidAt: row.paid_at,
     cancelledAt: row.cancelled_at,
+    checkedInAt: row.checked_in_at ?? null,
+    checkedInBy: row.checked_in_by ?? null,
   };
 }
 
@@ -136,6 +138,13 @@ export function createSqliteRepository(db) {
   const selectBookingByIdStmt = db.prepare('SELECT * FROM bookings WHERE id = ?');
   const selectBookingByReferenceStmt = db.prepare(
     'SELECT * FROM bookings WHERE UPPER(reference) = UPPER(?)'
+  );
+  const checkInBookingStmt = db.prepare(
+    `UPDATE bookings
+     SET status = 'checked_in', checked_in_at = ?, checked_in_by = ?
+     WHERE UPPER(reference) = UPPER(?)
+       AND status = 'paid'
+       AND (? IS NULL OR event_id = ?)`
   );
   const updateBookingStmt = db.prepare(
     `UPDATE bookings
@@ -567,6 +576,26 @@ export function createSqliteRepository(db) {
 
     async listPendingWaitlistOffers() {
       return selectPendingOffersStmt.all().map(mapWaitlistOffer);
+    },
+
+    async checkInBooking(reference, checkedInAt, checkedInBy, eventId = null) {
+      if (typeof reference !== 'string' || reference.trim() === '') {
+        return { checkedIn: false, booking: null };
+      }
+      const normalizedRef = reference.trim();
+      const targetEventId = eventId ?? null;
+      const result = checkInBookingStmt.run(
+        checkedInAt,
+        checkedInBy,
+        normalizedRef,
+        targetEventId,
+        targetEventId
+      );
+      const booking = mapBookingRow(selectBookingByReferenceStmt.get(normalizedRef));
+      return {
+        checkedIn: result.changes === 1,
+        booking,
+      };
     },
   };
 }

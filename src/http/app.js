@@ -10,7 +10,10 @@ import { createEventService } from '../services/eventService.js';
 import { createAuthService } from '../services/authService.js';
 import { createWaitlistService } from '../services/waitlistService.js';
 import { createSeatService } from '../services/seatService.js';
+import { createCheckinService } from '../services/checkinService.js';
 import { createClock } from '../lib/clock.js';
+import { createRateLimiter } from '../lib/rateLimit.js';
+import { applySecurityHeaders } from './securityHeaders.js';
 import { createRouter } from './router.js';
 import { registerApiRoutes } from './routes.js';
 import { registerAuthRoutes } from '../routes/auth.js';
@@ -34,6 +37,7 @@ const CONTENT_TYPES = Object.freeze({
 
 const ERROR_STATUS_MAP = Object.freeze({
   VALIDATION: 400,
+  INVALID: 400,
   INVALID_JSON: 400,
   INVALID_PATH: 400,
   UNAUTHENTICATED: 401,
@@ -44,10 +48,13 @@ const ERROR_STATUS_MAP = Object.freeze({
   NOT_FOUND: 404,
   INVALID_STATE: 409,
   INVALID_TRANSITION: 409,
+  ALREADY_CHECKED_IN: 409,
+  WRONG_EVENT: 409,
   BOOKING_EXPIRED: 409,
   OFFER_EXPIRED: 409,
   NOT_SOLD_OUT: 409,
   ALREADY_ON_WAITLIST: 409,
+  RATE_LIMITED: 429,
   PAYMENT_REFUND_FAILED: 502,
   EVENT_STARTED: 409,
   SOLD_OUT: 409,
@@ -232,6 +239,7 @@ export function createApp(options = {}) {
   if (options.registerApi !== false) {
     const repository = options.repository ?? createMemoryRepository();
     const tokenSecret = options.tokenSecret ?? process.env.JWT_SECRET;
+    const ticketSecret = options.ticketSecret ?? process.env.TICKET_SECRET;
     const authService = options.authService ?? createAuthService(repository, tokenSecret);
     const paymentGateway = options.paymentGateway ?? createMockPaymentGateway();
     const clock = options.clock ?? createClock();
@@ -241,19 +249,38 @@ export function createApp(options = {}) {
     const seatService = options.seatService ?? createSeatService(repository, waitlistService);
     const bookingService =
       options.bookingService ??
-      createBookingService(repository, paymentGateway, { clock, seatService });
+      createBookingService(repository, paymentGateway, { clock, seatService, ticketSecret });
+    const checkinService =
+      options.checkinService ?? createCheckinService(repository, { clock, ticketSecret });
+    const loginLimiter =
+      options.loginLimiter ??
+      createRateLimiter({
+        clock,
+        maxAttempts: options.rateLimit?.loginMaxAttempts ?? 30,
+        windowMs: options.rateLimit?.windowMs ?? 60 * 1000,
+      });
+    const checkinLimiter =
+      options.checkinLimiter ??
+      createRateLimiter({
+        clock,
+        maxAttempts: options.rateLimit?.checkinMaxAttempts ?? 60,
+        windowMs: options.rateLimit?.windowMs ?? 60 * 1000,
+      });
 
-    registerAuthRoutes(router, { authService, sendJson, tokenSecret });
+    registerAuthRoutes(router, { authService, sendJson, tokenSecret, loginLimiter });
     registerApiRoutes(router, {
       eventService,
       bookingService,
       waitlistService,
+      checkinService,
+      checkinLimiter,
       sendJson,
       tokenSecret,
     });
   }
 
   return http.createServer(async (req, res) => {
+    applySecurityHeaders(res);
     try {
       const method = String(req.method || 'GET').toUpperCase();
       const rawUrl = req.url || '/';

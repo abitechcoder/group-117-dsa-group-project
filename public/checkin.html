@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Door Check-in | Seatly</title>
+    <link rel="stylesheet" href="/css/styles.css" />
+  </head>
+  <body>
+    <header class="site-header">
+      <a class="brand" href="/index.html" aria-label="Seatly home"><span class="brand-mark">S</span><span>Seatly</span></a>
+      <nav aria-label="Primary navigation">
+        <a href="/index.html">Discover</a>
+        <a href="/tickets.html">My tickets</a>
+        <a href="/organizer.html">Organizer</a>
+        <a class="active" href="/checkin.html">Check-in</a>
+      </nav>
+    </header>
+    <main class="page-shell">
+      <section class="account-intro">
+        <p class="eyebrow">Staff door check-in</p>
+        <h1>Check in tickets</h1>
+        <p>Paste a signed ticket code or scan a QR code at the door.</p>
+      </section>
+      <p id="checkin-auth-message" class="form-message" role="status"></p>
+      <section id="checkin-panel" class="account-card checkin-card" hidden>
+        <form id="checkin-form" class="stack-form">
+          <label for="checkin-event">Event (optional filter)</label>
+          <select id="checkin-event" name="eventId">
+            <option value="">Any published event</option>
+          </select>
+          <label for="checkin-code">Ticket code</label>
+          <input id="checkin-code" name="token" type="text" placeholder="Paste ticket code here" autocomplete="off" required />
+          <div class="ticket-actions">
+            <button class="button" type="submit">Check in</button>
+            <button id="scan-qr-button" class="button button-secondary" type="button" hidden>Scan with camera</button>
+          </div>
+        </form>
+        <video id="qr-video" class="qr-video" playsinline hidden></video>
+        <div id="checkin-result" class="checkin-result" role="status" aria-live="polite"></div>
+      </section>
+    </main>
+    <script type="module" src="/js/pages/checkin.js"></script>
+  </body>
+</html>

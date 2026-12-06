@@ -233,6 +233,65 @@ input:focus, select:focus { outline: 3px solid rgba(220, 63, 75, 0.15); border-c
 .button-secondary { color: var(--ink); background: white; border: 1px solid var(--line); }
 .button-secondary:hover { color: white; }
 .session-attendee { margin: 0 0 12px; }
+.ticket-qr { display: flex; flex-direction: column; align-items: center; gap: 8px; }
+.ticket-qr svg { border: 1px solid var(--line); border-radius: 8px; background: white; }
+.ticket-code { max-width: 180px; overflow-wrap: anywhere; font-size: 0.72rem; color: var(--muted); }
+.checkin-card { max-width: 640px; }
+.checkin-result { margin-top: 16px; }
+.auth-page { max-width: 480px; }
+.auth-page .account-intro { text-align: center; }
+.auth-card { width: 100%; margin: 0 auto; padding: 28px; }
+.auth-card-header { margin-bottom: 18px; text-align: center; }
+.auth-card-header h2 { margin: 0 0 4px; }
+.auth-subtitle { margin: 0; color: var(--muted); font-size: 0.94rem; }
+.auth-card .stack-form { gap: 14px; }
+.form-field { display: grid; gap: 6px; }
+.form-field label { font-size: 0.9rem; font-weight: 600; color: var(--ink); }
+.form-field input,
+.form-field select {
+  width: 100%;
+  min-height: 44px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--paper);
+  color: var(--ink);
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+.form-field input:focus-visible,
+.form-field select:focus-visible {
+  outline: none;
+  border-color: var(--ink);
+  box-shadow: 0 0 0 3px rgba(16, 42, 67, 0.12);
+}
+.form-field input:user-invalid,
+.form-field select:user-invalid {
+  border-color: var(--brand);
+}
+.password-input-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+.password-input-wrap input { padding-right: 68px; }
+.password-toggle {
+  position: absolute;
+  right: 8px;
+  padding: 6px 10px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--muted);
+  font-size: 0.82rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+.password-toggle:hover { color: var(--ink); background: var(--warm); }
+.password-toggle:focus-visible { outline: 2px solid var(--ink); outline-offset: 1px; }
+.field-hint { margin: 0; color: var(--muted); font-size: 0.82rem; }
+.auth-submit { width: 100%; min-height: 46px; font-weight: 700; }
+.auth-switch { margin: 18px 0 0; padding-top: 16px; border-top: 1px solid var(--line); color: var(--muted); font-size: 0.92rem; text-align: center; }
+.auth-switch a { color: var(--brand-dark); font-weight: 700; }
 
 @media (max-width: 700px) {
   .site-header nav { gap: 10px; font-size: .82rem; }

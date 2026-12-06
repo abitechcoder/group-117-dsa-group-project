@@ -15,44 +15,31 @@
         <a href="/organizer.html">Organizer</a>
       </nav>
     </header>
-    <main class="page-shell account-page">
-      <section class="account-intro">
-        <p class="eyebrow">Your Seatly account</p>
-        <h1>Welcome to the event.</h1>
-        <p>Sign in or create an account to book tickets and manage events.</p>
-      </section>
-      <div class="account-grid">
-        <section class="account-card">
+    <main class="page-shell account-page auth-page">
+      <section class="account-card auth-card">
+        <div class="auth-card-header">
           <h2>Sign in</h2>
-          <form id="login-form" class="stack-form">
+          <p class="auth-subtitle">Sign in to book tickets, manage events, or check in guests.</p>
+        </div>
+        <form id="login-form" class="stack-form">
+          <div class="form-field">
             <label for="login-email">Email</label>
-            <input id="login-email" name="email" type="email" autocomplete="email" required />
+            <input id="login-email" name="email" type="email" autocomplete="email" placeholder="you@example.com" required />
+          </div>
+          <div class="form-field">
             <label for="login-password">Password</label>
-            <input id="login-password" name="password" type="password" autocomplete="current-password" required />
-            <p id="login-message" class="form-message" role="alert"></p>
-            <button class="button" type="submit">Sign in</button>
-          </form>
-        </section>
-        <section class="account-card">
-          <h2>Create account</h2>
-          <form id="signup-form" class="stack-form">
-            <label for="signup-name">Name</label>
-            <input id="signup-name" name="name" type="text" autocomplete="name" required />
-            <label for="signup-email">Email</label>
-            <input id="signup-email" name="email" type="email" autocomplete="email" required />
-            <label for="signup-password">Password (at least 8 characters)</label>
-            <input id="signup-password" name="password" type="password" minlength="8" autocomplete="new-password" required />
-            <label for="signup-role">Account type</label>
-            <select id="signup-role" name="role" required>
-              <option value="attendee">Attendee</option>
-              <option value="organizer">Organizer</option>
-              <option value="staff">Staff</option>
-            </select>
-            <p id="signup-message" class="form-message" role="alert"></p>
-            <button class="button" type="submit">Create account</button>
-          </form>
-        </section>
-      </div>
+            <div class="password-input-wrap">
+              <input id="login-password" name="password" type="password" autocomplete="current-password" placeholder="Enter your password" required />
+              <button class="password-toggle" type="button" data-toggle-password="login-password" aria-label="Show password" aria-pressed="false">Show</button>
+            </div>
+          </div>
+          <p id="login-message" class="form-message" role="alert" aria-live="polite"></p>
+          <button class="button auth-submit" type="submit">Sign in</button>
+        </form>
+        <p class="auth-switch">
+          Don't have an account? <a id="auth-switch-link" href="/signup.html">Create account</a>
+        </p>
+      </section>
     </main>
     <script type="module" src="/js/pages/login.js"></script>
   </body>

@@ -41,7 +41,7 @@ function parseSearchQuery(query) {
  */
 export function registerApiRoutes(
   router,
-  { eventService, bookingService, waitlistService, sendJson, tokenSecret }
+  { eventService, bookingService, waitlistService, checkinService, checkinLimiter, sendJson, tokenSecret }
 ) {
   router.post('/api/events', async ({ req, res, body }) => {
     const user = requireRole(requireUser(req, tokenSecret), 'organizer');
@@ -136,5 +136,12 @@ export function registerApiRoutes(
     const user = requireRole(requireUser(req, tokenSecret), 'attendee');
     const booking = await waitlistService.acceptOffer(params.id, user.sub);
     sendJson(res, 200, booking);
+  });
+
+  router.post('/api/checkin', async ({ req, res, body }) => {
+    if (checkinLimiter) checkinLimiter.assertAllowed(req, res);
+    const user = requireRole(requireUser(req, tokenSecret), 'staff');
+    const result = await checkinService.checkIn(body, user.sub);
+    sendJson(res, 200, result);
   });
 }

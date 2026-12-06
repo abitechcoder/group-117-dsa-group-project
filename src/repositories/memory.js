@@ -293,5 +293,22 @@ export function createMemoryRepository() {
         .filter((offer) => offer.status === 'pending')
         .map(cloneWaitlistOffer);
     },
+
+    async checkInBooking(reference, checkedInAt, checkedInBy, eventId = null) {
+      if (typeof reference !== 'string' || reference.trim() === '') {
+        return { checkedIn: false, booking: null };
+      }
+      const booking = bookingsByReference.get(reference.trim().toUpperCase()) ?? null;
+      if (!booking) {
+        return { checkedIn: false, booking: null };
+      }
+      if (booking.status !== 'paid' || (eventId && booking.eventId !== eventId)) {
+        return { checkedIn: false, booking: cloneBooking(booking) };
+      }
+      booking.status = 'checked_in';
+      booking.checkedInAt = checkedInAt;
+      booking.checkedInBy = checkedInBy;
+      return { checkedIn: true, booking: cloneBooking(booking) };
+    },
   };
 }

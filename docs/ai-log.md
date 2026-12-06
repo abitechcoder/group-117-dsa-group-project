@@ -78,3 +78,10 @@ Every time you give an AI tool a significant prompt, add an entry. Three lines e
 - **What I asked:** Give each sample event a distinct name and make some events sold out on the browse page.
 - **What came back:** The seed script now assigns 50 unique event names, migrates existing sample names, and marks eight sample events sold out while preserving the one-seat waitlist event.
 - **What was wrong (or "nothing"):** The previous generator reused a short list of topic names and left every tier available; the browse page already had the correct sold-out card state.
+
+## Build 9
+
+### Prompt 1: QR check-in, CI, security, demo-ready (docs/build-9.md)
+- **What I asked:** Implement HMAC-SHA256 signed ticket tokens (`src/lib/ticketToken.js`), QR codes on `tickets.html` using `public/js/qr.js`, staff-only atomic check-in (`src/services/checkinService.js`, `POST /api/checkin`, `public/checkin.html`), security headers and IP rate limiting (`src/http/securityHeaders.js`, `src/lib/rateLimit.js`), GitHub Actions CI (`.github/workflows/ci.yml`), `docs/security-checklist.md`, `.env.example`, and Build 9 tests.
+- **What came back:** Signed ticket tokens with constant-time verification and no personal data, SVG QR codes on paid tickets, atomic SQLite check-in rejecting forged/duplicate/cancelled/wrong-event/non-staff scans, CSP/security headers, rate limiting, CI workflow, security checklist, and 9 new Build 9 tests (92/92 tests passing).
+- **What was wrong (or "nothing"):** Running `npm start` without `JWT_SECRET` set in the environment fails on startup as required by production secret handling, and PowerShell blocks `npm.ps1` execution policy so `npm.cmd` was used locally. Verified the full organizer → attendee → QR → staff check-in → duplicate rejection flow in the browser.

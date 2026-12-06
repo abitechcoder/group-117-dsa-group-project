@@ -1,4 +1,5 @@
 import { el, formatNaira } from '../ui.js';
+import { createQrSvgElement } from '../qr.js';
 import {
   acceptWaitlistOffer,
   cancelBooking,
@@ -35,6 +36,17 @@ function renderBookings(bookings, offers) {
         el('span', { className: `booking-status status-${booking.status}`, text: booking.status }),
       ]),
     ]);
+
+    if (booking.status === 'paid' && booking.ticketToken) {
+      const qrBox = el('div', { className: 'ticket-qr' }, [
+        createQrSvgElement(booking.ticketToken, {
+          size: 140,
+          label: `QR code for booking ${booking.reference}`,
+        }),
+        el('code', { className: 'ticket-code', text: booking.ticketToken }),
+      ]);
+      card.appendChild(qrBox);
+    }
 
     if (booking.status === 'pending' || booking.status === 'paid') {
       const actions = el('div', { className: 'ticket-actions' });

@@ -3,6 +3,7 @@ import { DomainError } from '../domain/errors.js';
 import { calculateRefund } from '../domain/refundPolicy.js';
 import { createClock } from '../lib/clock.js';
 import { newId, newReference } from '../domain/ids.js';
+import { signTicketToken } from '../lib/ticketToken.js';
 
 const MIN_BOOKING_QUANTITY = 1;
 const MAX_BOOKING_QUANTITY = 10;
@@ -47,12 +48,29 @@ async function generateUniqueReference(repository) {
 export function createBookingService(repository, paymentGateway, {
   clock = createClock(),
   seatService,
+  ticketSecret,
 } = {}) {
   if (!repository) {
     throw new TypeError('bookingService requires a repository.');
   }
   if (!paymentGateway) {
     throw new TypeError('bookingService requires a paymentGateway.');
+  }
+
+  function withTicketToken(booking) {
+    if (
+      !booking ||
+      booking.status !== BOOKING_STATES.PAID ||
+      typeof ticketSecret !== 'string' ||
+      ticketSecret.length < 32
+    ) {
+      return booking;
+    }
+    const nowSeconds = Math.floor(clock.now().getTime() / 1000);
+    return {
+      ...booking,
+      ticketToken: signTicketToken(booking.reference, ticketSecret, { now: nowSeconds }),
+    };
   }
 
   return {
@@ -160,12 +178,13 @@ export function createBookingService(repository, paymentGateway, {
         );
       }
 
-      return repository.updateBooking({
+      const updated = await repository.updateBooking({
         ...booking,
         status: BOOKING_STATES.PAID,
         paidAt: clock.now().toISOString(),
         paymentId: chargeResult.transactionId,
       });
+      return withTicketToken(updated);
     },
 
     async previewCancellation(reference, userId) {
@@ -276,7 +295,7 @@ export function createBookingService(repository, paymentGateway, {
       if (!booking || booking.userId !== callerId) {
         throw new DomainError('NOT_FOUND', `Booking "${normalizedRef}" was not found.`);
       }
-      return booking;
+      return withTicketToken(booking);
     },
 
     async listBookings(userId) {
@@ -284,7 +303,7 @@ export function createBookingService(repository, paymentGateway, {
       const bookings = await repository.listBookingsByUserId(callerId);
       return Promise.all(bookings.map(async (booking) => {
         const event = await repository.getEventById(booking.eventId);
-        return { ...booking, eventTitle: event?.title ?? 'Event' };
+        return withTicketToken({ ...booking, eventTitle: event?.title ?? 'Event' });
       }));
     },
   };

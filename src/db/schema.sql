@@ -48,7 +48,9 @@ CREATE TABLE IF NOT EXISTS bookings (
   created_at TEXT NOT NULL,
   paid_at TEXT,
   cancelled_at TEXT,
-  cancel_reason TEXT
+  cancel_reason TEXT,
+  checked_in_at TEXT,
+  checked_in_by TEXT REFERENCES users(id)
 );
 
 CREATE TABLE IF NOT EXISTS waitlist_entries (

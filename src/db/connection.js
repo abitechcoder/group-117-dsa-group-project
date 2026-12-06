@@ -33,5 +33,11 @@ export function openDatabase(dbPath = process.env.DB_PATH || DEFAULT_DB_PATH) {
   if (!bookingColumns.some((column) => column.name === 'cancel_reason')) {
     db.exec('ALTER TABLE bookings ADD COLUMN cancel_reason TEXT');
   }
+  if (!bookingColumns.some((column) => column.name === 'checked_in_at')) {
+    db.exec('ALTER TABLE bookings ADD COLUMN checked_in_at TEXT');
+  }
+  if (!bookingColumns.some((column) => column.name === 'checked_in_by')) {
+    db.exec('ALTER TABLE bookings ADD COLUMN checked_in_by TEXT REFERENCES users(id)');
+  }
   return db;
 }
