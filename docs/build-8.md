@@ -9,7 +9,30 @@
 **Done when**
 - Tests cover every refund boundary, cancelling twice, waitlist order, an offer expiring and passing to the next person, and an unpaid hold expiring.
 - The website shows the refund amount before you confirm a cancel, offers "Join waitlist" on sold-out tiers, and shows offers with a countdown.
-- Your debugging exercise write-up is complete.
+- Your debugging exercise write-up in [debugging-exercise.md](debugging-exercise.md) is complete.
+
+Waitlist offers and unpaid bookings each have a 10-minute hold. The server
+checks for expired holds once per minute; tests invoke the maintenance job with
+a controllable clock.
+
+### Seed sample events for local testing
+
+The seed command creates 50 sample events once in the configured SQLite
+database. In PowerShell, use a dedicated database file before starting the
+server:
+
+```powershell
+$env:DB_PATH = 'data\build8-samples.db'
+npm run seed
+$env:JWT_SECRET = '<at-least-32-random-characters>'
+npm start
+```
+
+The first sample event has a one-seat tier for testing the waitlist. The
+50 events have distinct names, and eight are sold out so the event cards show
+the sold-out state. The database file keeps the sample data across server
+restarts; run `npm run seed` again to add any missing sample events without
+duplicating them.
 
 ## User stories in this build
 

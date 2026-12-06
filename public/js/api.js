@@ -65,6 +65,17 @@ export const getOrganizerEvents = () => request('/api/events/mine');
 export const cancelBooking = (reference) =>
   request(`/api/bookings/${encodeURIComponent(reference)}/cancel`, { method: 'POST' });
 
+export const previewCancellation = (reference) =>
+  request(`/api/bookings/${encodeURIComponent(reference)}/refund-preview`);
+
+export const joinWaitlist = (tierId, quantity = 1) =>
+  request('/api/waitlist', { method: 'POST', body: { tierId, quantity } });
+
+export const listWaitlistOffers = () => request('/api/waitlist/offers');
+
+export const acceptWaitlistOffer = (offerId) =>
+  request(`/api/waitlist/offers/${encodeURIComponent(offerId)}/accept`, { method: 'POST' });
+
 export const createEvent = (details) =>
   request('/api/events', { method: 'POST', body: details });
 

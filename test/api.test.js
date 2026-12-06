@@ -29,6 +29,7 @@ describe('Build 4 REST API', () => {
   let server;
   let baseUrl;
   let chargeCalls;
+  let refundCalls;
   const users = [
     ['org-1', 'organizer'],
     ['user-ada', 'attendee'],
@@ -39,11 +40,16 @@ describe('Build 4 REST API', () => {
   beforeEach(async () => {
     testTokens.clear();
     chargeCalls = 0;
+    refundCalls = 0;
     const baseGateway = createMockPaymentGateway();
     const paymentGateway = {
       async charge(input) {
         chargeCalls += 1;
         return baseGateway.charge(input);
+      },
+      async refund(input) {
+        refundCalls += 1;
+        return baseGateway.refund(input);
       },
     };
 
@@ -312,13 +318,15 @@ describe('Build 4 REST API', () => {
     assert.equal(doublePay.data.error.code, 'INVALID_TRANSITION');
     assert.equal(chargeCalls, 2);
 
-    // Cancelling a paid booking is not allowed in Build 4
+    // Paid bookings are refunded and release their seats in Build 8
     const cancelPaid = await request(baseUrl, `/api/bookings/${booking1.data.reference}/cancel`, {
       method: 'POST',
       userId: 'user-ada',
     });
-    assert.equal(cancelPaid.status, 409);
-    assert.equal(cancelPaid.data.error.code, 'INVALID_TRANSITION');
+    assert.equal(cancelPaid.status, 200);
+    assert.equal(cancelPaid.data.status, 'refunded');
+    assert.equal(cancelPaid.data.refundCents, 5000);
+    assert.equal(refundCalls, 1);
 
     // Book the last 1 seat, then cancel it (unpaid) and verify seat is released
     const booking2 = await request(baseUrl, '/api/bookings', {

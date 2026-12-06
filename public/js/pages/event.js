@@ -1,5 +1,5 @@
 import { el, formatNaira } from '../ui.js';
-import { getEvent, createBooking, pay } from '../api.js';
+import { getEvent, createBooking, pay, joinWaitlist } from '../api.js';
 import { getSession, renderAuthenticatedNavigation } from '../session.js';
 
 const detail = document.querySelector('#event-detail');
@@ -41,7 +41,29 @@ function tierCard(event, tier) {
     button.addEventListener('click', () => beginCheckout(event, tier, Number(select.value)));
     card.appendChild(el('div', { className: 'tier-actions' }, [quantityLabel, select, button]));
   } else {
-    card.appendChild(el('button', { type: 'button', className: 'button button-disabled', disabled: 'disabled' }, 'Sold out'));
+    const waitlistButton = el('button', { type: 'button', className: 'button' }, 'Join waitlist');
+    waitlistButton.addEventListener('click', async () => {
+      const session = getSession();
+      if (!session) {
+        const next = encodeURIComponent(window.location.pathname + window.location.search);
+        window.location.assign(`/login.html?next=${next}`);
+        return;
+      }
+      if (session.user.role !== 'attendee') {
+        showGlobalError('Sign in with an attendee account to join a waitlist.');
+        return;
+      }
+      waitlistButton.disabled = true;
+      try {
+        await joinWaitlist(tier.id);
+        waitlistButton.textContent = 'Joined waitlist';
+        card.appendChild(el('p', { className: 'success-message', role: 'status', text: 'You are in line for this tier.' }));
+      } catch (error) {
+        showGlobalError(error.message);
+        waitlistButton.disabled = false;
+      }
+    });
+    card.appendChild(waitlistButton);
   }
   return card;
 }

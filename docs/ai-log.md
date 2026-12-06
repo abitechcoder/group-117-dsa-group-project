@@ -61,3 +61,20 @@ Every time you give an AI tool a significant prompt, add an entry. Three lines e
 - **What I asked:** Add scrypt password hashes, expiring HS256 bearer tokens, server-side role and ownership guards, private booking APIs, and signup/login/attendee/organizer screens connected to the SQLite-backed API.
 - **What came back:** Signup/login and `me` routes, private booking and organizer event routes, password hashing and token verification, and frontend pages using a shared fetch client.
 - **What was wrong (or "nothing"):** Existing API tests depended on the Build 4 `x-user-id` header, and the database could already contain a pre-Build-7 `users` table. Tests now authenticate through signup, the database adds `password_hash` compatibly, and protected routes use the bearer-token identity. Browser testing also showed authenticated pages needed a sign-out control to test separate organizer and attendee accounts in one session, so it was added to the shared navigation.
+
+## Build 8
+
+### Prompt 1: Refunds, waitlist offers, expiry, and tests
+- **What I asked:** Implement a controllable clock, cent-safe refund policy, paid cancellation, FIFO waitlist offers that hold seats, unpaid-booking expiry, attendee UI flows, and focused boundary tests.
+- **What came back:** Repository-backed refund, waitlist, and expiry flows; API routes; countdown and confirmation UI; and deterministic tests for the specified edges.
+- **What was wrong (or "nothing"):** Initial testing exposed that random UUIDs broke FIFO ordering when a fake clock gave entries the same timestamp, and that an expired attendee was re-queued ahead of the next person. Ordering now preserves insertion order and expired entries are marked passed. Browser testing found SQLite offer acceptance violated a foreign key because the booking was inserted after linking it; the transaction now inserts the booking before linking. The debugging notes are in [debugging-exercise.md](debugging-exercise.md).
+
+### Prompt 2: Persistent sample data
+- **What I asked:** Keep 50 sample events in persistent storage so they remain available after restarting the local app.
+- **What came back:** An idempotent seed script creates 50 future-dated sample events with ticket tiers, and Build 8 documents using a dedicated SQLite file.
+- **What was wrong (or "nothing"):** The first browser-test set existed only in an in-memory database and disappeared when the server stopped. The new sample file is file-backed and ignored by Git; rerun `npm run seed` against the same `DB_PATH` to recreate it on another machine.
+
+### Prompt 3: Improve sample event names and availability
+- **What I asked:** Give each sample event a distinct name and make some events sold out on the browse page.
+- **What came back:** The seed script now assigns 50 unique event names, migrates existing sample names, and marks eight sample events sold out while preserving the one-seat waitlist event.
+- **What was wrong (or "nothing"):** The previous generator reused a short list of topic names and left every tier available; the browse page already had the correct sold-out card state.

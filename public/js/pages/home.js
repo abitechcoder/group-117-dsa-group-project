@@ -46,6 +46,16 @@ function renderEvents(events) {
           el('div', {}, [
             el('span', { className: 'muted', text: 'From' }),
             el('strong', { text: formatNaira(event.cheapestPriceCents) }),
+            ...(
+              soldOut
+                ? []
+                : [
+                    el('span', {
+                      className: 'seats-left',
+                      text: `${event.totalSeatsRemaining} ticket${event.totalSeatsRemaining === 1 ? '' : 's'} left`,
+                    }),
+                  ]
+            ),
           ]),
           soldOut
             ? el('span', { className: 'sold-out', text: 'Sold out' })

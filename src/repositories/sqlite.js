@@ -47,6 +47,8 @@ function mapBookingRow(row) {
     unitPriceCents: row.unit_price_cents,
     totalCents: row.total_cents,
     status: row.status,
+    refundCents: row.refund_cents ?? 0,
+    cancellationReason: row.cancel_reason ?? null,
     paymentId: row.payment_id ?? undefined,
     createdAt: row.created_at,
     paidAt: row.paid_at,
@@ -137,9 +139,119 @@ export function createSqliteRepository(db) {
   );
   const updateBookingStmt = db.prepare(
     `UPDATE bookings
-     SET status = ?, payment_id = ?, paid_at = ?, cancelled_at = ?
+     SET status = ?, payment_id = ?, paid_at = ?, cancelled_at = ?, refund_cents = ?, cancel_reason = ?
      WHERE id = ?`
   );
+  const insertWaitlistEntryStmt = db.prepare(
+    `INSERT INTO waitlist_entries
+      (id, user_id, event_id, tier_id, quantity, status, joined_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?)`
+  );
+  const selectWaitlistEntryStmt = db.prepare('SELECT * FROM waitlist_entries WHERE id = ?');
+  const selectActiveWaitlistEntryStmt = db.prepare(
+    `SELECT * FROM waitlist_entries
+     WHERE user_id = ? AND tier_id = ? AND status IN ('waiting', 'offered')
+     LIMIT 1`
+  );
+  const selectWaitlistEntriesByTierStmt = db.prepare(
+    `SELECT * FROM waitlist_entries
+     WHERE tier_id = ? AND status = 'waiting'
+     ORDER BY joined_at, rowid`
+  );
+  const selectWaitlistedTierIdsStmt = db.prepare(
+    `SELECT DISTINCT tier_id FROM waitlist_entries
+     WHERE status = 'waiting' ORDER BY tier_id`
+  );
+  const insertWaitlistOfferStmt = db.prepare(
+    `INSERT INTO waitlist_offers
+      (id, waitlist_entry_id, user_id, event_id, tier_id, quantity, status, created_at, expires_at, booking_id)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+  );
+  const selectWaitlistOfferStmt = db.prepare('SELECT * FROM waitlist_offers WHERE id = ?');
+  const setWaitlistOfferBookingStmt = db.prepare(
+    `UPDATE waitlist_offers
+     SET booking_id = ?
+     WHERE id = ? AND status = 'accepted'`
+  );
+  const selectPendingOffersByUserStmt = db.prepare(
+    `SELECT * FROM waitlist_offers
+     WHERE user_id = ? AND status = 'pending'
+     ORDER BY expires_at, id`
+  );
+  const selectPendingOffersStmt = db.prepare(
+    `SELECT * FROM waitlist_offers WHERE status = 'pending' ORDER BY expires_at, id`
+  );
+  const listPendingBookingsBeforeStmt = db.prepare(
+    `SELECT * FROM bookings WHERE status = 'pending' AND created_at < ? ORDER BY created_at, id`
+  );
+  const updateWaitlistOfferStatusStmt = db.prepare(
+    `UPDATE waitlist_offers SET status = ? WHERE id = ? AND status = 'pending'`
+  );
+  const updateWaitlistEntryStatusStmt = db.prepare(
+    `UPDATE waitlist_entries SET status = ? WHERE id = ? AND status = ?`
+  );
+
+  function withTransaction(action) {
+    db.exec('BEGIN IMMEDIATE');
+    try {
+      const result = action();
+      db.exec('COMMIT');
+      return result;
+    } catch (error) {
+      db.exec('ROLLBACK');
+      throw error;
+    }
+  }
+
+  function insertBooking(booking) {
+    ensureUser(booking.userId, 'attendee');
+    insertBookingStmt.run(
+      booking.id,
+      booking.reference,
+      booking.userId,
+      booking.eventId,
+      booking.tierId,
+      booking.attendeeName,
+      booking.quantity,
+      booking.unitPriceCents,
+      booking.totalCents,
+      booking.status,
+      booking.paymentId ?? null,
+      booking.createdAt,
+      booking.paidAt ?? null,
+      booking.cancelledAt ?? null
+    );
+    return mapBookingRow(selectBookingByIdStmt.get(booking.id));
+  }
+
+  function mapWaitlistEntry(row) {
+    if (!row) return null;
+    return {
+      id: row.id,
+      userId: row.user_id,
+      eventId: row.event_id,
+      tierId: row.tier_id,
+      quantity: row.quantity,
+      status: row.status,
+      joinedAt: row.joined_at,
+    };
+  }
+
+  function mapWaitlistOffer(row) {
+    if (!row) return null;
+    return {
+      id: row.id,
+      waitlistEntryId: row.waitlist_entry_id,
+      userId: row.user_id,
+      eventId: row.event_id,
+      tierId: row.tier_id,
+      quantity: row.quantity,
+      status: row.status,
+      createdAt: row.created_at,
+      expiresAt: row.expires_at,
+      bookingId: row.booking_id ?? undefined,
+    };
+  }
 
   function ensureUser(userId, role = 'attendee') {
     if (typeof userId !== 'string' || userId.trim() === '') {
@@ -281,24 +393,7 @@ export function createSqliteRepository(db) {
     },
 
     async createBooking(booking) {
-      ensureUser(booking.userId, 'attendee');
-      insertBookingStmt.run(
-        booking.id,
-        booking.reference,
-        booking.userId,
-        booking.eventId,
-        booking.tierId,
-        booking.attendeeName,
-        booking.quantity,
-        booking.unitPriceCents,
-        booking.totalCents,
-        booking.status,
-        booking.paymentId ?? null,
-        booking.createdAt,
-        booking.paidAt ?? null,
-        booking.cancelledAt ?? null
-      );
-      return this.getBookingById(booking.id);
+      return insertBooking(booking);
     },
 
     async getBookingById(id) {
@@ -322,12 +417,156 @@ export function createSqliteRepository(db) {
         booking.paymentId ?? null,
         booking.paidAt ?? null,
         booking.cancelledAt ?? null,
+        booking.refundCents ?? 0,
+        booking.cancellationReason ?? null,
         booking.id
       );
       if (result.changes === 0) {
         return null;
       }
       return this.getBookingById(booking.id);
+    },
+
+    async transitionBookingAndReleaseSeats(booking, expectedStatus) {
+      return withTransaction(() => {
+        const changed = db.prepare(
+          `UPDATE bookings
+           SET status = ?, payment_id = ?, paid_at = ?, cancelled_at = ?, refund_cents = ?, cancel_reason = ?
+           WHERE id = ? AND status = ?`
+        ).run(
+          booking.status,
+          booking.paymentId ?? null,
+          booking.paidAt ?? null,
+          booking.cancelledAt ?? null,
+          booking.refundCents ?? 0,
+          booking.cancellationReason ?? null,
+          booking.id,
+          expectedStatus
+        );
+        if (changed.changes !== 1) return null;
+        const released = releaseSeatsStmt.run(booking.quantity, booking.tierId, booking.quantity);
+        if (released.changes !== 1) {
+          throw new Error(`Could not release seats for booking "${booking.reference}".`);
+        }
+        return mapBookingRow(selectBookingByIdStmt.get(booking.id));
+      });
+    },
+
+    async listPendingBookingsBefore(cutoff) {
+      return listPendingBookingsBeforeStmt.all(cutoff).map(mapBookingRow);
+    },
+
+    async getActiveWaitlistEntry(userId, tierId) {
+      return mapWaitlistEntry(selectActiveWaitlistEntryStmt.get(userId, tierId));
+    },
+
+    async createWaitlistEntry(entry) {
+      return withTransaction(() => {
+        if (selectActiveWaitlistEntryStmt.get(entry.userId, entry.tierId)) return null;
+        ensureUser(entry.userId, 'attendee');
+        insertWaitlistEntryStmt.run(
+          entry.id,
+          entry.userId,
+          entry.eventId,
+          entry.tierId,
+          entry.quantity,
+          entry.status,
+          entry.joinedAt
+        );
+        return mapWaitlistEntry(selectWaitlistEntryStmt.get(entry.id));
+      });
+    },
+
+    async listWaitlistEntriesByTier(tierId) {
+      return selectWaitlistEntriesByTierStmt.all(tierId).map(mapWaitlistEntry);
+    },
+
+    async listWaitlistedTierIds() {
+      return selectWaitlistedTierIdsStmt.all().map((row) => row.tier_id);
+    },
+
+    async createWaitlistOffer(entryId, offer) {
+      return withTransaction(() => {
+        const held = reserveSeatsStmt.run(offer.quantity, offer.tierId, offer.quantity);
+        if (held.changes !== 1) return null;
+        const entry = updateWaitlistEntryStatusStmt.run('offered', entryId, 'waiting');
+        if (entry.changes !== 1) {
+          throw new Error(`Waitlist entry "${entryId}" is no longer waiting.`);
+        }
+        insertWaitlistOfferStmt.run(
+          offer.id,
+          entryId,
+          offer.userId,
+          offer.eventId,
+          offer.tierId,
+          offer.quantity,
+          offer.status,
+          offer.createdAt,
+          offer.expiresAt,
+          offer.bookingId ?? null
+        );
+        return mapWaitlistOffer(selectWaitlistOfferStmt.get(offer.id));
+      });
+    },
+
+    async listWaitlistOffersByUser(userId) {
+      return selectPendingOffersByUserStmt.all(userId).map(mapWaitlistOffer);
+    },
+
+    async getWaitlistOfferById(id) {
+      return mapWaitlistOffer(selectWaitlistOfferStmt.get(id));
+    },
+
+    async acceptWaitlistOffer(id, now, booking) {
+      return withTransaction(() => {
+        const claimed = db.prepare(
+          `UPDATE waitlist_offers
+           SET status = 'accepted'
+           WHERE id = ? AND status = 'pending' AND expires_at > ?`
+        ).run(id, now);
+        if (claimed.changes !== 1) return null;
+        const offer = selectWaitlistOfferStmt.get(id);
+        const entry = updateWaitlistEntryStatusStmt.run(
+          'accepted',
+          offer.waitlist_entry_id,
+          'offered'
+        );
+        if (entry.changes !== 1) {
+          throw new Error(`Waitlist entry for offer "${id}" is not active.`);
+        }
+        const createdBooking = insertBooking(booking);
+        const linked = setWaitlistOfferBookingStmt.run(booking.id, id);
+        if (linked.changes !== 1) {
+          throw new Error(`Could not link booking to accepted offer "${id}".`);
+        }
+        return createdBooking;
+      });
+    },
+
+    async expireWaitlistOffer(id, now) {
+      return withTransaction(() => {
+        const offer = selectWaitlistOfferStmt.get(id);
+        if (!offer || offer.status !== 'pending' || offer.expires_at > now) return null;
+        const expired = updateWaitlistOfferStatusStmt.run('expired', id);
+        if (expired.changes !== 1) return null;
+        const released = releaseSeatsStmt.run(offer.quantity, offer.tier_id, offer.quantity);
+        if (released.changes !== 1) {
+          throw new Error(`Could not release seats for expired offer "${id}".`);
+        }
+        const entry = updateWaitlistEntryStatusStmt.run(
+          'passed',
+          offer.waitlist_entry_id,
+          'offered'
+        );
+        if (entry.changes !== 1) {
+          throw new Error(`Waitlist entry for offer "${id}" is not active.`);
+        }
+        return mapWaitlistOffer(selectWaitlistOfferStmt.get(id));
+      });
+    },
+
+    async listPendingWaitlistOffers() {
+      return selectPendingOffersStmt.all().map(mapWaitlistOffer);
     },
   };
 }

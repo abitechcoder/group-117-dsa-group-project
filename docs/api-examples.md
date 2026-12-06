@@ -1,4 +1,4 @@
-# API Examples (Build 7)
+# API Examples (Build 8)
 
 Start the server with a private `JWT_SECRET` of at least 32 characters:
 
@@ -114,3 +114,38 @@ curl -s -X POST http://localhost:3000/api/bookings/<BOOKING_REF>/cancel \
 An attendee requesting another user's booking receives `NOT_FOUND`. Requests
 without a valid bearer token receive `UNAUTHENTICATED`; endpoints for the wrong
 role receive `FORBIDDEN`.
+
+## 10. Preview a refund, then cancel
+
+Check the whole-cent refund before asking the attendee to confirm cancellation.
+Paid bookings receive 100% at least 7 days before the event, 50% from 2 days up
+to 7 days, and 0% inside 2 days. Pending bookings have a refund of 0 cents.
+
+```bash
+curl -s http://localhost:3000/api/bookings/<BOOKING_REF>/refund-preview \
+  -H "Authorization: Bearer <ATTENDEE_TOKEN>"
+```
+
+Cancel with the existing endpoint in section 9. A paid booking is marked
+`refunded`, including when the refund amount is zero; its seats are released
+once.
+
+## 11. Join a sold-out tier and accept an offer
+
+```bash
+curl -s -X POST http://localhost:3000/api/waitlist \
+  -H "Content-Type: application/json" \
+  -H "Authorization: Bearer <ATTENDEE_TOKEN>" \
+  -d '{"tierId":"<TIER_ID>","quantity":1}'
+
+curl -s http://localhost:3000/api/waitlist/offers \
+  -H "Authorization: Bearer <ATTENDEE_TOKEN>"
+
+curl -s -X POST http://localhost:3000/api/waitlist/offers/<OFFER_ID>/accept \
+  -H "Authorization: Bearer <ATTENDEE_TOKEN>"
+```
+
+An offer reserves its seats for 10 minutes. Accepting creates a pending
+booking, which can be paid using the endpoint in section 9. Joining a tier that
+is not sold out returns `NOT_SOLD_OUT`; trying to accept after the deadline
+returns `OFFER_EXPIRED`.

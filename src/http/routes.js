@@ -41,7 +41,7 @@ function parseSearchQuery(query) {
  */
 export function registerApiRoutes(
   router,
-  { eventService, bookingService, sendJson, tokenSecret }
+  { eventService, bookingService, waitlistService, sendJson, tokenSecret }
 ) {
   router.post('/api/events', async ({ req, res, body }) => {
     const user = requireRole(requireUser(req, tokenSecret), 'organizer');
@@ -111,6 +111,30 @@ export function registerApiRoutes(
   router.post('/api/bookings/:reference/cancel', async ({ req, res, params }) => {
     const user = requireRole(requireUser(req, tokenSecret), 'attendee');
     const booking = await bookingService.cancelBooking(params.reference, user.sub);
+    sendJson(res, 200, booking);
+  });
+
+  router.get('/api/bookings/:reference/refund-preview', async ({ req, res, params }) => {
+    const user = requireRole(requireUser(req, tokenSecret), 'attendee');
+    const preview = await bookingService.previewCancellation(params.reference, user.sub);
+    sendJson(res, 200, preview);
+  });
+
+  router.post('/api/waitlist', async ({ req, res, body }) => {
+    const user = requireRole(requireUser(req, tokenSecret), 'attendee');
+    const entry = await waitlistService.joinWaitlist(body, user.sub);
+    sendJson(res, 201, entry);
+  });
+
+  router.get('/api/waitlist/offers', async ({ req, res }) => {
+    const user = requireRole(requireUser(req, tokenSecret), 'attendee');
+    const offers = await waitlistService.listOffers(user.sub);
+    sendJson(res, 200, { offers });
+  });
+
+  router.post('/api/waitlist/offers/:id/accept', async ({ req, res, params }) => {
+    const user = requireRole(requireUser(req, tokenSecret), 'attendee');
+    const booking = await waitlistService.acceptOffer(params.id, user.sub);
     sendJson(res, 200, booking);
   });
 }

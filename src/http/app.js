@@ -8,6 +8,9 @@ import { createMemoryRepository } from '../repositories/memory.js';
 import { createBookingService } from '../services/bookingService.js';
 import { createEventService } from '../services/eventService.js';
 import { createAuthService } from '../services/authService.js';
+import { createWaitlistService } from '../services/waitlistService.js';
+import { createSeatService } from '../services/seatService.js';
+import { createClock } from '../lib/clock.js';
 import { createRouter } from './router.js';
 import { registerApiRoutes } from './routes.js';
 import { registerAuthRoutes } from '../routes/auth.js';
@@ -41,6 +44,12 @@ const ERROR_STATUS_MAP = Object.freeze({
   NOT_FOUND: 404,
   INVALID_STATE: 409,
   INVALID_TRANSITION: 409,
+  BOOKING_EXPIRED: 409,
+  OFFER_EXPIRED: 409,
+  NOT_SOLD_OUT: 409,
+  ALREADY_ON_WAITLIST: 409,
+  PAYMENT_REFUND_FAILED: 502,
+  EVENT_STARTED: 409,
   SOLD_OUT: 409,
   ALREADY_CANCELLED: 409,
   PAYLOAD_TOO_LARGE: 413,
@@ -225,12 +234,23 @@ export function createApp(options = {}) {
     const tokenSecret = options.tokenSecret ?? process.env.JWT_SECRET;
     const authService = options.authService ?? createAuthService(repository, tokenSecret);
     const paymentGateway = options.paymentGateway ?? createMockPaymentGateway();
+    const clock = options.clock ?? createClock();
     const eventService = options.eventService ?? createEventService(repository);
+    const waitlistService =
+      options.waitlistService ?? createWaitlistService(repository, { clock });
+    const seatService = options.seatService ?? createSeatService(repository, waitlistService);
     const bookingService =
-      options.bookingService ?? createBookingService(repository, paymentGateway);
+      options.bookingService ??
+      createBookingService(repository, paymentGateway, { clock, seatService });
 
     registerAuthRoutes(router, { authService, sendJson, tokenSecret });
-    registerApiRoutes(router, { eventService, bookingService, sendJson, tokenSecret });
+    registerApiRoutes(router, {
+      eventService,
+      bookingService,
+      waitlistService,
+      sendJson,
+      tokenSecret,
+    });
   }
 
   return http.createServer(async (req, res) => {
