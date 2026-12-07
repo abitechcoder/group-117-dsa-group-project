@@ -104,7 +104,7 @@ input, select {
 }
 input:focus, select:focus { outline: 3px solid rgba(220, 63, 75, 0.15); border-color: var(--brand); }
 .check-control { display: flex; align-items: center; gap: 8px; min-height: 44px; white-space: nowrap; }
-.check-control input { width: 18px; min-height: 18px; accent-color: var(--brand); }
+.check-control input { width: 18px; min-height: 18px; flex-shrink: 0; accent-color: var(--brand); }
 
 .section-heading { display: flex; align-items: baseline; justify-content: space-between; }
 .section-heading h2 { margin: 0 0 16px; font-size: 1.7rem; }
@@ -121,7 +121,7 @@ input:focus, select:focus { outline: 3px solid rgba(220, 63, 75, 0.15); border-c
   box-shadow: 0 8px 22px rgba(16, 42, 67, 0.06);
 }
 .event-card-accent { background: linear-gradient(160deg, #e9b44c, var(--brand)); }
-.event-card-body { display: flex; flex-direction: column; padding: 24px; }
+.event-card-body { display: flex; flex-direction: column; min-width: 0; padding: 24px; }
 .event-card h3 { margin: 8px 0; font-size: 1.35rem; }
 .event-meta { color: var(--muted); }
 .event-card-footer { display: flex; align-items: end; justify-content: space-between; margin-top: auto; padding-top: 18px; }
@@ -293,30 +293,59 @@ input:focus, select:focus { outline: 3px solid rgba(220, 63, 75, 0.15); border-c
 .auth-switch { margin: 18px 0 0; padding-top: 16px; border-top: 1px solid var(--line); color: var(--muted); font-size: 0.92rem; text-align: center; }
 .auth-switch a { color: var(--brand-dark); font-weight: 700; }
 
-@media (max-width: 700px) {
-  .site-header nav { gap: 10px; font-size: .82rem; }
-  .account-grid { grid-template-columns: 1fr; }
-  .event-form { grid-template-columns: 1fr; }
-  .event-form .form-message, .event-form .button { grid-column: 1; }
-  .owned-event-card, .ticket-card { flex-direction: column; }
-  .owned-event-controls { min-width: 0; }
-  .ticket-actions { flex-wrap: wrap; }
-}
-
 @media (max-width: 900px) {
   .search-panel { grid-template-columns: repeat(2, 1fr); }
   .search-panel .check-control { grid-column: 1 / -1; }
 }
 
+@media (max-width: 700px) {
+  .site-header {
+    height: auto;
+    min-height: 64px;
+    padding: 10px 16px;
+    flex-wrap: wrap;
+    gap: 8px 16px;
+  }
+  .site-header nav {
+    flex-wrap: wrap;
+    gap: 8px 14px;
+    font-size: 0.88rem;
+  }
+  .site-header nav a.active { padding: 6px 0; }
+  .account-grid { grid-template-columns: 1fr; }
+  .event-form { grid-template-columns: 1fr; }
+  .event-form .form-message, .event-form .button { grid-column: 1; }
+  .owned-event-card, .ticket-card { flex-direction: column; }
+  .owned-event-card > *, .ticket-card > * { min-width: 0; }
+  .owned-event-controls { min-width: 0; }
+  .ticket-actions { flex-wrap: wrap; }
+}
+
 @media (max-width: 650px) {
-  .page-shell { width: min(100% - 28px, 1120px); padding-top: 28px; }
-  .site-header { height: 64px; padding: 0 14px; }
+  .page-shell { width: min(100% - 28px, 1120px); padding: 28px 0 48px; }
+  .hero { margin-bottom: 22px; }
+  .hero p:last-child { font-size: 1rem; }
+  .section-heading { flex-wrap: wrap; gap: 4px 12px; }
+  .section-heading h2 { margin-bottom: 8px; font-size: 1.4rem; }
   .event-grid { grid-template-columns: 1fr; }
-  .search-panel { grid-template-columns: 1fr; }
+  .event-card { min-height: 0; }
+  .event-card-body { padding: 18px; }
+  .event-card-footer { flex-wrap: wrap; gap: 12px; }
+  .search-panel { grid-template-columns: 1fr; padding: 14px; margin-bottom: 28px; }
   .search-panel .check-control { grid-column: auto; }
-  .tier-card { grid-template-columns: 1fr; }
+  .check-control { white-space: normal; }
+  .event-hero { min-height: 200px; padding: 22px 18px; }
+  .tier-card { grid-template-columns: 1fr; padding: 18px; gap: 14px; }
+  .tier-card > * { min-width: 0; }
+  .tier-title-row { flex-wrap: wrap; }
   .tier-actions { grid-template-columns: 82px 1fr; }
-  .tier-sold-out > .button { grid-column: 1; }
+  .tier-sold-out > .button { grid-column: 1; width: 100%; }
+  .checkout { padding: 20px 16px; margin-top: 24px; }
   .checkout-summary { grid-template-columns: 1fr; }
-  .event-hero { min-height: 220px; padding: 24px; }
+  .account-card, .auth-card { padding: 20px 16px; }
+  .owned-event-card, .ticket-card { padding: 18px 16px; gap: 16px; }
+  .inline-tier-form { grid-template-columns: 1fr; }
+  .ticket-qr { align-items: flex-start; }
+  .ticket-qr svg { max-width: 100%; height: auto; }
+  .ticket-code { max-width: 100%; }
 }
